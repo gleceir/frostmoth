@@ -1299,7 +1299,7 @@ void Application::will_create_event_loop(Main::Arguments& arguments)
 #endif
     // NB: Qt names the application after its executable by default, but accessibility tools and window managers know
     //     it by this name.
-    QCoreApplication::setApplicationName(QStringLiteral("Ladybird"));
+    QCoreApplication::setApplicationName(QStringLiteral(BROWSER_NAME));
     WebView::set_ui_toolkit_for_reports("Qt"_string, MUST(String::from_utf8(StringView { qVersion(), strlen(qVersion()) })), ak_string_from_qstring(QGuiApplication::platformName()));
 #if defined(AK_OS_MACOS)
     // NB: Qt owns its converters, and deletes them along with the QApplication.

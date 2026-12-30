@@ -40,7 +40,8 @@ option(LADYBIRD_BUNDLED_QT "Qt is built for and shipped with Ladybird, as in the
 option(ENABLE_INSTALL_HEADERS "Enable installing headers" ON)
 option(ENABLE_INSTALL_FREEDESKTOP_FILES "Enable installing .desktop and .service files" ${freedesktop_files_default})
 option(LADYBIRD_ENABLE_CPPTRACE "Enable use of cpptrace as the default library for stacktraces. If not available falls back to backtrace.h" ON)
-option(LADYBIRD_ENABLE_UPDATE_CHECK "Check for newer releases of Ladybird" ON)
+# Frostmoth: off, as the update check looks for Ladybird's releases and installs only those it signs.
+option(LADYBIRD_ENABLE_UPDATE_CHECK "Check for newer releases of Ladybird" OFF)
 option(LADYBIRD_ENABLE_SPARKLE "Update the macOS app with Sparkle" ON)
 if (NOT LADYBIRD_ENABLE_UPDATE_CHECK)
     # Sparkle only installs releases found by the update check.
@@ -50,9 +51,9 @@ option(LADYBIRD_GENERATE_DSYM "Generate dSYM bundles for binaries and libraries 
 option(LADYBIRD_GENERATE_SYMBOL_FILES "Build with debug info and write the symbols of the installed executables to separate files" OFF)
 option(LADYBIRD_BASELINE_CPU_TARGET "Use a common CPU baseline for portable binaries and ccache sharing" OFF)
 
-set(LADYBIRD_BROWSER_NAME "Ladybird" CACHE STRING "Name of the browser built around the Ladybird engine")
+set(LADYBIRD_BROWSER_NAME "Frostmoth" CACHE STRING "Name of the browser built around the Ladybird engine")
 if (LADYBIRD_BROWSER_NAME STREQUAL "")
-    set(LADYBIRD_BROWSER_NAME "Ladybird")
+    set(LADYBIRD_BROWSER_NAME "Frostmoth")
 endif()
 
 set(LADYBIRD_VERSION "" CACHE STRING "Version of a release, such as 2026.46.0")

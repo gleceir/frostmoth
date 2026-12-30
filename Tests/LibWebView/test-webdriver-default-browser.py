@@ -118,7 +118,7 @@ def run_test(webdriver_binary):
             )
             assert row(settings_row) == {
                 "shown": True,
-                "text": "Ladybird cannot determine or set the default browser on this system.",
+                "text": "Frostmoth cannot determine or set the default browser on this system.",
                 "offersToMakeDefault": False,
                 "labelNamesButton": False,
                 "actsAsOneControl": False,
@@ -150,7 +150,7 @@ def run_test(webdriver_binary):
             report("default")
             assert row(settings_row) == {
                 "shown": True,
-                "text": "Links from other apps open in Ladybird.",
+                "text": "Links from other apps open in Frostmoth.",
                 "offersToMakeDefault": False,
                 "labelNamesButton": False,
                 "actsAsOneControl": False,
@@ -190,7 +190,7 @@ def run_test(webdriver_binary):
 
             offered = {
                 "shown": True,
-                "text": "Open links from other apps in Ladybird.",
+                "text": "Open links from other apps in Frostmoth.",
                 "offersToMakeDefault": True,
                 "labelNamesButton": True,
                 "actsAsOneControl": True,
@@ -210,7 +210,7 @@ def run_test(webdriver_binary):
             report("default")
             assert row(welcome_row) == {
                 "shown": True,
-                "text": "Links from other apps open in Ladybird.",
+                "text": "Links from other apps open in Frostmoth.",
                 "offersToMakeDefault": False,
                 "labelNamesButton": False,
                 "actsAsOneControl": False,

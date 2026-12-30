@@ -208,9 +208,10 @@ target_link_libraries(${LADYBIRD_TARGET} ${LADYBIRD_LIBS})
 target_link_libraries(${LADYBIRD_TARGET} OpenSSL::Crypto OpenSSL::SSL)
 
 if (WIN32)
-    set(windows_application_name "Ladybird")
-    set(windows_application_description "A truly independent web browser")
-    set(windows_prog_id "LadybirdHTML")
+    # Frostmoth: registered apart from an installed Ladybird, so each can be the default browser.
+    set(windows_application_name "${LADYBIRD_BROWSER_NAME}")
+    set(windows_application_description "A personal browser built on Ladybird")
+    set(windows_prog_id "${LADYBIRD_BROWSER_NAME}HTML")
     target_compile_definitions(${LADYBIRD_TARGET}
         LADYBIRD_WINDOWS_APPLICATION_NAME="${windows_application_name}"
         LADYBIRD_WINDOWS_APPLICATION_DESCRIPTION="${windows_application_description}"

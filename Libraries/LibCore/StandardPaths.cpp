@@ -11,6 +11,7 @@
 #include <AK/Platform.h>
 #include <AK/StringBuilder.h>
 #include <AK/StringUtils.h>
+#include <LibCore/BrowserVersion.h>
 #include <LibCore/Environment.h>
 #include <LibCore/File.h>
 #include <LibCore/StandardPaths.h>
@@ -254,7 +255,8 @@ ByteString StandardPaths::config_directory()
 ByteString StandardPaths::user_data_directory()
 {
 #ifdef AK_OS_WINDOWS
-    return ByteString::formatted("{}/Ladybird"sv, getenv("LOCALAPPDATA"));
+    // Frostmoth: named after the browser, so it doesn't share its folders with an installed Ladybird.
+    return ByteString::formatted("{}/" BROWSER_NAME, getenv("LOCALAPPDATA"));
 #endif
     if (auto data_directory = get_environment_if_not_empty("XDG_DATA_HOME"sv); data_directory.has_value())
         return LexicalPath::canonicalized_path(*data_directory);

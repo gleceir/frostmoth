@@ -8,6 +8,7 @@
 #include <AK/Hex.h>
 #include <AK/LexicalPath.h>
 #include <AK/Random.h>
+#include <LibCore/BrowserVersion.h>
 #include <LibCore/Directory.h>
 #include <LibCrypto/Hash/Hash.h>
 #include <LibFileSystem/FileSystem.h>
@@ -15,9 +16,12 @@
 
 namespace WebView {
 
+// Frostmoth: the folders are named after the browser, so its profiles are apart from those of an installed Ladybird.
+static constexpr auto browser_folder = BROWSER_NAME ""sv;
+
 static ByteString profile_path(StringView root, StringView identifier)
 {
-    return LexicalPath::join(root, "Ladybird"sv, "Profiles"sv, identifier).string();
+    return LexicalPath::join(root, browser_folder, "Profiles"sv, identifier).string();
 }
 
 static ErrorOr<void> create_profile_directories(ProfilePaths const& paths)
@@ -161,11 +165,11 @@ ErrorOr<Profile> Profile::create(ProfileSelection const& selection, ProfileRoots
 ErrorOr<Profile> Profile::create_legacy(ProfileRoots const& roots)
 {
     ProfilePaths paths {
-        .config = LexicalPath::join(roots.config, "Ladybird"sv).string(),
-        .data = LexicalPath::join(roots.data, "Ladybird"sv).string(),
-        .cache = LexicalPath::join(roots.cache, "Ladybird"sv).string(),
+        .config = LexicalPath::join(roots.config, browser_folder).string(),
+        .data = LexicalPath::join(roots.data, browser_folder).string(),
+        .cache = LexicalPath::join(roots.cache, browser_folder).string(),
         .runtime = roots.runtime,
-        .identity = LexicalPath::join(roots.data, "Ladybird"sv).string(),
+        .identity = LexicalPath::join(roots.data, browser_folder).string(),
     };
 
     TRY(create_profile_directories(paths));

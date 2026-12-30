@@ -17,6 +17,7 @@
 #include <AK/Time.h>
 #include <LibCore/AnonymousBuffer.h>
 #include <LibCore/ArgsParser.h>
+#include <LibCore/BrowserVersion.h>
 #include <LibCore/Directory.h>
 #include <LibCore/Environment.h>
 #include <LibCore/File.h>
@@ -1205,7 +1206,7 @@ Vector<ByteString> Application::native_messaging_host_directories() const
     auto root = Core::StandardPaths::config_directory();
 #endif
     Vector<ByteString> directories;
-    directories.append(LexicalPath::join(root, "Ladybird"sv, "NativeMessagingHosts"sv).string());
+    directories.append(LexicalPath::join(root, BROWSER_NAME ""sv, "NativeMessagingHosts"sv).string());
     directories.extend(firefox_native_messaging_host_directories());
     return directories;
 }
@@ -1719,12 +1720,12 @@ ErrorOr<void> Application::create_profile([[maybe_unused]] Optional<StringView> 
         .temporary = Core::StandardPaths::tempfile_directory(),
     };
 #if defined(AK_OS_WINDOWS)
-    // These StandardPaths values already contain "Ladybird" on Windows. Use their parents as the platform roots for profile layouts.
+    // These StandardPaths values already contain the browser's name on Windows. Use their parents as the platform roots for profile layouts.
     profile_roots.data = LexicalPath { profile_roots.data }.parent().string();
     profile_roots.cache = LexicalPath { profile_roots.cache }.parent().string();
 #endif
 
-    m_instance_data_directory = LexicalPath::join(profile_roots.data, "Ladybird"sv).string();
+    m_instance_data_directory = LexicalPath::join(profile_roots.data, BROWSER_NAME ""sv).string();
 
 #if defined(AK_OS_ANDROID)
     m_profile = TRY(Profile::create_legacy(profile_roots));
