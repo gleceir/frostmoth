@@ -1290,14 +1290,15 @@ QSize physical_size_for_device_pixel_ratio(QSize size, qreal device_pixel_ratio)
     };
 }
 
-// The strand of the logomark's artwork, which the artwork strokes 109 units wide in a box of 2179 by 1774 units.
-static constexpr auto LOGOMARK_STRAND = "M-4-9c190 274 656 863 919 836s16-774-74-951S503-828-2-829-798-266-898 7s-245 814-5 823S-281 361-29 10s720-886 957-837S948-57 787 232 360 876-86 825-819 247-930-100s-184-752 57-728S-194-283-4-9z"sv;
-static constexpr QSizeF LOGOMARK_BOX { 2179, 1774 };
+// Frostmoth: the strand is the moth's, one open line from antenna to antenna, which the artwork strokes 58 units wide
+// with round ends in a box of 1132 by 768.5 units.
+static constexpr auto LOGOMARK_STRAND = "M205-330C172.2-313.4 139.4-296.8 110-270C71.2-234.6 38.3-181.5 0-130C-43.6-71.5-94.1-15-140 40C-183.7 92.4-223.1 143.4-265 200C-299.7 246.8-336.1 297.5-325 335C-316.7 363.2-281.5 384-245 380C-165.4 371.2-79.4 244.4 0 150C76.9 58.6 147.6-2.4 230-70C301.4-128.6 381.7-192.1 450-190C490.3-188.8 526.5-164.7 535-130C548.6-74.7 492 7.8 430 70C362 138.2 287.3 182 210 215C141.4 244.3 70.7 265 0 265C-70.7 265-141.4 244.3-210 215C-287.3 182-362 138.2-430 70C-492 7.8-548.6-74.7-535-130C-526.5-164.7-490.3-188.8-450-190C-381.7-192.1-301.4-128.6-230-70C-147.6-2.4-76.9 58.6 0 150C79.4 244.4 165.4 371.2 245 380C281.5 384 316.7 363.2 325 335C336.1 297.5 299.7 246.8 265 200C223.1 143.4 183.7 92.4 140 40C94.1-15 43.6-71.5 0-130C-38.3-181.5-71.2-234.6-110-270C-139.4-296.8-172.2-313.4-205-330"sv;
+static constexpr QSizeF LOGOMARK_BOX { 1132.1, 768.5 };
 
-// The artwork has a heavier strand at small sizes: 128 units up to a width of 30 px, and 109 units from 50 px.
+// The artwork has a heavier strand at small sizes: 80 units up to a width of 30 px, and 58 units from 50 px.
 static qreal logomark_strand_width(qreal logomark_width)
 {
-    return clamp(156.5 - 0.95 * logomark_width, 109.0, 128.0);
+    return clamp(113.0 - 1.1 * logomark_width, 58.0, 80.0);
 }
 
 void paint_logomark(QPainter& painter, QRectF const& rect, QBrush const& brush)
@@ -1309,6 +1310,8 @@ void paint_logomark(QPainter& painter, QRectF const& rect, QBrush const& brush)
     auto scale = min(rect.width() / (strand_bounds.width() + strand_width), rect.height() / (strand_bounds.height() + strand_width));
     QPainterPathStroker stroker;
     stroker.setWidth(strand_width);
+    stroker.setCapStyle(Qt::RoundCap);
+    stroker.setJoinStyle(Qt::RoundJoin);
 
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
