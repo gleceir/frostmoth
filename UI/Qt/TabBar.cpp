@@ -192,10 +192,10 @@ static constexpr qreal CLOSING_TAB_FADE_PORTION = 0.4;
 // The first and last tabs are this much wider, on the outer side. Frostmoth: Rime's pills have no feet to make room for,
 // so the row keeps only a little room at its ends.
 static constexpr int HORIZONTAL_TAB_END_ROOM = 4;
-// Each end of a tab's content is about as far from the tab's side as it is from the tab's top: the favicon 7 px in from
-// the left, and the close button's glyph 11 px in from the right.
+// Frostmoth: the favicon is 10 px in from the pill's left side, as in Rime, and the close button mirrors it, its glyph
+// centered as far in from the right side as the favicon is from the left.
 static constexpr int HORIZONTAL_TAB_CONTENT_LEFT_PADDING = RimeTabStyle::FAVICON_INSET;
-static constexpr int HORIZONTAL_TAB_CONTENT_RIGHT_PADDING = 2;
+static constexpr int HORIZONTAL_TAB_CONTENT_RIGHT_PADDING = 8;
 static constexpr int HORIZONTAL_TAB_CONTENT_GAP = 8;
 // The buttons after the tabs each take a slot of this size. The new tab button is a little smaller, in the middle of its
 // slot, and draws its icon smaller.
@@ -460,13 +460,13 @@ static constexpr int horizontal_tab_min_width_with_media_indicators(bool has_spe
         + TAB_ICON_SIZE + (TAB_CONTENT_BUTTON_GAP - 1) + indicators_width + HORIZONTAL_TAB_CLOSE_BUTTON_GAP
         + TAB_CLOSE_BUTTON_HIT_SIZE.width() + HORIZONTAL_TAB_CONTENT_RIGHT_PADDING;
 }
-static_assert(horizontal_tab_min_width_with_media_indicators(true, false, false) == 81);
-static_assert(horizontal_tab_min_width_with_media_indicators(false, true, false) == 78);
-static_assert(horizontal_tab_min_width_with_media_indicators(false, false, true) == 78);
-static_assert(horizontal_tab_min_width_with_media_indicators(true, true, false) == 95);
-static_assert(horizontal_tab_min_width_with_media_indicators(true, false, true) == 97);
-static_assert(horizontal_tab_min_width_with_media_indicators(false, true, true) == 96);
-static_assert(horizontal_tab_min_width_with_media_indicators(true, true, true) == 113);
+static_assert(horizontal_tab_min_width_with_media_indicators(true, false, false) == 87);
+static_assert(horizontal_tab_min_width_with_media_indicators(false, true, false) == 84);
+static_assert(horizontal_tab_min_width_with_media_indicators(false, false, true) == 84);
+static_assert(horizontal_tab_min_width_with_media_indicators(true, true, false) == 101);
+static_assert(horizontal_tab_min_width_with_media_indicators(true, false, true) == 103);
+static_assert(horizontal_tab_min_width_with_media_indicators(false, true, true) == 102);
+static_assert(horizontal_tab_min_width_with_media_indicators(true, true, true) == 119);
 // NB: At each of those widths the tab is padded, and its close button has room beside its favicon, so it shows.
 static_assert(horizontal_tab_min_width_with_media_indicators(false, true, false) >= HORIZONTAL_TAB_PADDED_MIN_WIDTH);
 static_assert(horizontal_tab_min_width_with_media_indicators(false, true, false) - static_cast<int>(2 * HORIZONTAL_TAB_CARD_SHAPE_HORIZONTAL_INSET)
@@ -477,7 +477,7 @@ static_assert(horizontal_tab_min_width_with_media_indicators(false, true, false)
 static constexpr int HORIZONTAL_SELECTED_TAB_MIN_WIDTH = static_cast<int>(2 * HORIZONTAL_TAB_CARD_SHAPE_HORIZONTAL_INSET)
     + HORIZONTAL_TAB_CONTENT_LEFT_PADDING + TAB_ICON_SIZE + HORIZONTAL_TAB_CONTENT_GAP + TAB_CLOSE_BUTTON_HIT_SIZE.width()
     + HORIZONTAL_TAB_CONTENT_RIGHT_PADDING;
-static_assert(HORIZONTAL_SELECTED_TAB_MIN_WIDTH == 62);
+static_assert(HORIZONTAL_SELECTED_TAB_MIN_WIDTH == 68);
 static_assert(HORIZONTAL_SELECTED_TAB_MIN_WIDTH >= HORIZONTAL_TAB_PADDED_MIN_WIDTH);
 static_assert(HORIZONTAL_SELECTED_TAB_MIN_WIDTH <= horizontal_tab_min_width_with_media_indicators(false, true, false));
 

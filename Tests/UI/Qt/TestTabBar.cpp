@@ -178,7 +178,7 @@ TEST_CASE(cut_tab_title_fades_without_splitting_glyphs)
     // The vertical title starts at x=38, and the horizontal one at x=40, its favicon being 10px inside Rime's pill. The
     // horizontal tab has 7px before the fade and the vertical one has just 19px in all.
     for (auto scale : { 1.0, 1.25, 1.5, 2.0 }) {
-        check_tab_title_fade(Ladybird::TabLayout::Horizontal, 152, 71, scale);
+        check_tab_title_fade(Ladybird::TabLayout::Horizontal, 164, 71, scale);
         check_tab_title_fade(Ladybird::TabLayout::VerticalExpanded, 70, 57, scale);
     }
 }
