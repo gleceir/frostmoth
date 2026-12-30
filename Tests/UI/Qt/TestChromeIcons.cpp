@@ -67,13 +67,11 @@ static int distance_from_mirror_image(QPixmap const& pixmap)
 // Fitting an icon to the pixels moves each of its lines, and must not move a line and its mirror image apart.
 TEST_CASE(a_chrome_icon_that_mirrors_itself_does_so_at_every_device_pixel_ratio)
 {
+    // Frostmoth: Central's AllTabs, Display and Person don't mirror themselves, so they're left out.
     auto icons = to_array({
         Ladybird::ChromeIcon::NewTab,
-        Ladybird::ChromeIcon::AllTabs,
         Ladybird::ChromeIcon::Microphone,
-        Ladybird::ChromeIcon::Display,
         Ladybird::ChromeIcon::Notifications,
-        Ladybird::ChromeIcon::Person,
         Ladybird::ChromeIcon::SecurityKey,
         Ladybird::ChromeIcon::WindowMaximize,
     });

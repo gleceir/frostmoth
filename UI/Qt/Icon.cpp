@@ -10,6 +10,7 @@
 #include <AK/Vector.h>
 #include <LibCore/Resource.h>
 #include <LibGfx/Bitmap.h>
+#include <UI/Qt/CentralIcons.h>
 #include <UI/Qt/ChromeStyle.h>
 #include <UI/Qt/Icon.h>
 #include <UI/Qt/Motion.h>
@@ -445,6 +446,9 @@ static constexpr qreal LONGEST_ROUNDED_CORNER = 5;
 
 static StringView chrome_icon_path(ChromeIcon icon)
 {
+    // Frostmoth: Central's drawing where there is one.
+    if (auto central = central_icon_path(icon); central.has_value())
+        return *central;
     switch (icon) {
     case ChromeIcon::Back:
         return BACK_ICON_PATH;
@@ -914,7 +918,7 @@ static QPixmap create_chrome_icon_pixmap(QColor color, qreal device_pixel_ratio,
 static QPixmap create_chrome_icon_pixmap(ChromeIcon icon, QPainterPath const& path, QColor color, qreal device_pixel_ratio, int logical_size)
 {
     return create_chrome_icon_pixmap(color, device_pixel_ratio, logical_size, [&](qreal scale, int stroke_width, int canvas_size) {
-        if (icon == ChromeIcon::Extensions) {
+        if (icon == ChromeIcon::Extensions && !central_icon_path(icon).has_value()) {
             // The puzzle piece uses an 18 px canvas and a diagonal stroke.
             QTransform transform;
             transform.scale(canvas_size / 18.0, canvas_size / 18.0);
