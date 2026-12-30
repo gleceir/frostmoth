@@ -85,7 +85,8 @@ impl Default for Appearance {
             show_bookmarks_bar: ShowBookmarksBar::Never,
             interface_theme: ThemePreference::System,
             website_color_scheme: ThemePreference::System,
-            color_theme: ColorTheme::Neutral,
+            // Frostmoth: Glacier, the teal nearest Rime's.
+            color_theme: ColorTheme::Glacier,
         }
     }
 }
@@ -168,7 +169,8 @@ impl Default for TabSettings {
             horizontal_tab_min_width_preset: HorizontalTabMinWidthPreset::Small,
             vertical_tabs_enabled: false,
             vertical_tabs_expanded: true,
-            vertical_tabs_expand_on_hover: false,
+            // Frostmoth: a collapsed sidebar slides open under the pointer, as Rime's hidden sidebar does.
+            vertical_tabs_expand_on_hover: true,
             vertical_tabs_position: VerticalTabsPosition::Left,
             everything_in_sidebar: false,
             vertical_tabs_expanded_width: DraggedWidth::default(),
@@ -356,7 +358,8 @@ impl Values {
             autoplay_policy_per_site: Vec::new(),
             blocked_permissions: [false; PERMISSION_COUNT],
             global_privacy_control: false,
-            never_send_crash_reports: false,
+            // Frostmoth: reports go to Ladybird's server, whose developers shouldn't get reports about Frostmoth's changes.
+            never_send_crash_reports: true,
             background_networking_enabled: true,
             filter_list_updates_enabled: false,
             update_checks_enabled: true,

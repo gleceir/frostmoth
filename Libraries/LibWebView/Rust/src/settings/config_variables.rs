@@ -90,7 +90,8 @@ pub const CONFIG_VARIABLES: [ConfigVariable; CONFIG_VARIABLE_COUNT] = [
         name: "ui.toolbar.show_feedback_button",
         title: "Show feedback button",
         description: "Show the button for sending feedback at the end of the toolbar.",
-        default: Bool(true),
+        // Frostmoth: feedback goes to Ladybird's developers, so the button is hidden.
+        default: Bool(false),
         depends_on: None,
     },
     ConfigVariable {
