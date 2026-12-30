@@ -15,7 +15,6 @@
 
 #include <QFocusEvent>
 #include <QKeyEvent>
-#include <QLinearGradient>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
@@ -122,21 +121,11 @@ void LadybirdButton::paintEvent(QPaintEvent*)
     if (is_private) {
         paint_private_glyph(painter, tile_rect.center(), QColor(0xd8c8ff));
     } else {
-        // Frostmoth: the moth in its own colors, from the pale teal of its antennae down to the deeper blue of its
-        // wings, brighter on dark chrome as in the artwork for dark backgrounds.
+        // Frostmoth: the moth in the colors of its logo, as on the Welcome page, in the artwork for dark backgrounds on
+        // dark chrome.
         QRectF logomark_rect { QPointF(), LOGOMARK_SIZE };
         logomark_rect.moveCenter(tile_rect.center());
-        QLinearGradient gradient(logomark_rect.topLeft(), logomark_rect.bottomLeft());
-        if (Theme::is_dark(*this)) {
-            gradient.setColorAt(0, QColor(0x86, 0xc4, 0xd6));
-            gradient.setColorAt(0.5, QColor(0x57, 0xa7, 0xd4));
-            gradient.setColorAt(1, QColor(0x3f, 0xa6, 0xc5));
-        } else {
-            gradient.setColorAt(0, QColor(0x60, 0x9b, 0xac));
-            gradient.setColorAt(0.5, QColor(0x2e, 0x7e, 0xa9));
-            gradient.setColorAt(1, QColor(0x00, 0x7e, 0x9b));
-        }
-        paint_logomark(painter, logomark_rect, gradient);
+        paint_colored_logomark(painter, logomark_rect, Theme::is_dark(*this));
     }
 
     // Focus is ringed only when it came from the keyboard.

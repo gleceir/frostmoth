@@ -108,5 +108,7 @@ QSize physical_size_for_device_pixel_ratio(QSize size, qreal device_pixel_ratio)
 
 // Fills Frostmoth's logomark, centered in the given rect.
 void paint_logomark(QPainter&, QRectF const&, QBrush const&);
+// Frostmoth: draws the logomark in the colors of the logo's small artwork, for a dark or a light background.
+void paint_colored_logomark(QPainter&, QRectF const&, bool dark);
 
 }

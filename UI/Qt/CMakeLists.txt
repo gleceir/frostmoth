@@ -55,6 +55,7 @@ add_library(ladybird_impl STATIC
     JavaScriptDialog.cpp
     LadybirdButton.cpp
     LocationEdit.cpp
+    LogomarkArt.cpp
     Menu.cpp
     NativeTextEditingLineEdit.cpp
     NativeWindowContainer.cpp

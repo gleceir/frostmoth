@@ -11,6 +11,7 @@
 #include <LibCore/Resource.h>
 #include <LibGfx/Bitmap.h>
 #include <UI/Qt/CentralIcons.h>
+#include <UI/Qt/LogomarkArt.h>
 #include <UI/Qt/ChromeStyle.h>
 #include <UI/Qt/Icon.h>
 #include <UI/Qt/Motion.h>
@@ -1319,6 +1320,44 @@ void paint_logomark(QPainter& painter, QRectF const& rect, QBrush const& brush)
     painter.scale(scale, scale);
     painter.translate(-strand_bounds.center());
     painter.fillPath(stroker.createStroke(strand), brush);
+    painter.restore();
+}
+
+void paint_colored_logomark(QPainter& painter, QRectF const& rect, bool dark)
+{
+    struct Art {
+        Vector<QPainterPath> strokes;
+        QRectF bounds;
+    };
+    static auto const art = [] {
+        Art art;
+        for (auto const& segment : LogomarkArt::segments()) {
+            QPainterPathStroker stroker;
+            stroker.setWidth(LogomarkArt::stroke_width());
+            stroker.setCapStyle(segment.round_cap ? Qt::RoundCap : Qt::FlatCap);
+            stroker.setJoinStyle(Qt::RoundJoin);
+            auto stroke = stroker.createStroke(parse_svg_path(segment.path));
+            art.bounds = art.bounds.united(stroke.boundingRect());
+            art.strokes.append(move(stroke));
+        }
+        return art;
+    }();
+
+    auto scale = min(rect.width() / art.bounds.width(), rect.height() / art.bounds.height());
+    auto gradients = LogomarkArt::gradients(dark);
+
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.translate(rect.center());
+    painter.scale(scale, scale);
+    painter.translate(-art.bounds.center());
+    for (size_t index = 0; index < art.strokes.size(); ++index) {
+        auto const& gradient = gradients[LogomarkArt::segments()[index].gradient];
+        QLinearGradient brush(gradient.line[0], gradient.line[1], gradient.line[2], gradient.line[3]);
+        for (auto const& stop : gradient.stops)
+            brush.setColorAt(stop.offset, QColor::fromRgb(stop.rgb));
+        painter.fillPath(art.strokes[index], brush);
+    }
     painter.restore();
 }
 
