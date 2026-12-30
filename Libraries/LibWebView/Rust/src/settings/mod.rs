@@ -85,8 +85,7 @@ impl Default for Appearance {
             show_bookmarks_bar: ShowBookmarksBar::Never,
             interface_theme: ThemePreference::System,
             website_color_scheme: ThemePreference::System,
-            // Frostmoth: Glacier, the teal nearest Rime's.
-            color_theme: ColorTheme::Glacier,
+            color_theme: ColorTheme::Neutral,
         }
     }
 }
