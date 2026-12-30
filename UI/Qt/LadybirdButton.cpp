@@ -11,7 +11,6 @@
 #include <UI/Qt/ChromeStyle.h>
 #include <UI/Qt/Icon.h>
 #include <UI/Qt/LadybirdButton.h>
-#include <UI/Qt/RimeTabStyle.h>
 #include <UI/Qt/Theme.h>
 
 #include <QFocusEvent>
@@ -123,12 +122,21 @@ void LadybirdButton::paintEvent(QPaintEvent*)
     if (is_private) {
         paint_private_glyph(painter, tile_rect.center(), QColor(0xd8c8ff));
     } else {
-        // Frostmoth: as in Rime, the mark is drawn in the icon color at half its strength.
+        // Frostmoth: the moth in its own colors, from the pale teal of its antennae down to the deeper blue of its
+        // wings, brighter on dark chrome as in the artwork for dark backgrounds.
         QRectF logomark_rect { QPointF(), LOGOMARK_SIZE };
         logomark_rect.moveCenter(tile_rect.center());
-        auto mark_color = Theme::chrome(*this).icon;
-        mark_color.setAlphaF(mark_color.alphaF() * static_cast<float>(RimeTabStyle::MARK_OPACITY));
-        paint_logomark(painter, logomark_rect, mark_color);
+        QLinearGradient gradient(logomark_rect.topLeft(), logomark_rect.bottomLeft());
+        if (Theme::is_dark(*this)) {
+            gradient.setColorAt(0, QColor(0x86, 0xc4, 0xd6));
+            gradient.setColorAt(0.5, QColor(0x57, 0xa7, 0xd4));
+            gradient.setColorAt(1, QColor(0x3f, 0xa6, 0xc5));
+        } else {
+            gradient.setColorAt(0, QColor(0x60, 0x9b, 0xac));
+            gradient.setColorAt(0.5, QColor(0x2e, 0x7e, 0xa9));
+            gradient.setColorAt(1, QColor(0x00, 0x7e, 0x9b));
+        }
+        paint_logomark(painter, logomark_rect, gradient);
     }
 
     // Focus is ringed only when it came from the keyboard.

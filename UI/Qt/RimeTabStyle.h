@@ -44,9 +44,6 @@ constexpr qreal NEW_TAB_ICON_HOVERED_OPACITY = 0.73;
 constexpr qreal CONTROL_HOVER_ALPHA = 0x14 / 255.0;
 constexpr qreal CONTROL_PRESSED_ALPHA = 0x24 / 255.0;
 
-// The mark that starts the row, the app menu, is drawn in the icon color at half its strength.
-constexpr qreal MARK_OPACITY = 0.5;
-
 // The washes of white that tabs and the pinned tray are drawn in over the row.
 enum class Chip {
     PinnedTray,

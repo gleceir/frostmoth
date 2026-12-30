@@ -208,9 +208,9 @@ static constexpr qreal HORIZONTAL_NEW_TAB_BUTTON_RADIUS = RimeTabStyle::NEW_TAB_
 // The strip always keeps this much free after the new tab button, before the window controls or the window's edge, so
 // there is somewhere to grab the window by however many tabs are open.
 static constexpr int HORIZONTAL_TAB_STRIP_DRAG_SPACE = 44;
-// The new tab button's slot starts this far after the last tab, not counting the last tab's room for its foot, which
-// puts its fill 8 px after the tab, just clear of a selected tab's foot.
-static constexpr int HORIZONTAL_NEW_TAB_BUTTON_GAP = 7;
+// The new tab button's slot starts this far after the last tab, not counting the last tab's end room. Frostmoth: that
+// puts its hover square 6 px after the last pill, as far as the pills are apart.
+static constexpr int HORIZONTAL_NEW_TAB_BUTTON_GAP = 3;
 // The all-tabs button follows the Ladybird button, a little apart from it, and is as tall as the Ladybird button's
 // tile.
 static constexpr int ALL_TABS_BUTTON_LEADING_GAP = 6;
@@ -228,7 +228,9 @@ static constexpr int TAB_CONTENT_HORIZONTAL_INSET = 8;
 static constexpr int VERTICAL_TABS_HOVER_COLLAPSE_POLL_INTERVAL_MS = 250;
 // A tab's close button is a smaller square than its speaker button, and both draw their icons at the same size. The
 // close button takes clicks from the whole height of its tab, in a slot a little wider than its square.
-static constexpr int TAB_CLOSE_BUTTON_SIZE = 18;
+// Frostmoth: odd, as the close glyph's lines are snapped to the middles of pixels, so its ink spans an odd number of
+// pixels and is only centered in a square that does too.
+static constexpr int TAB_CLOSE_BUTTON_SIZE = 19;
 static constexpr QSize TAB_CLOSE_BUTTON_HIT_SIZE { 20, 28 };
 static constexpr int TAB_AUDIO_BUTTON_SIZE = 20;
 static constexpr int TAB_BUTTON_ICON_SIZE = 14;
@@ -6217,7 +6219,9 @@ void TabBarButton::paintEvent(QPaintEvent*)
             painter.setRenderHint(QPainter::Antialiasing, true);
             painter.setPen(Qt::NoPen);
             painter.setBrush(isDown() ? Theme::panel().pressed : Theme::chrome(*this).hover);
-            QRectF square { (width() - TAB_CLOSE_BUTTON_SIZE) / 2.0, (height() - TAB_CLOSE_BUTTON_SIZE) / 2.0, TAB_CLOSE_BUTTON_SIZE, TAB_CLOSE_BUTTON_SIZE };
+            // NB: The glyph's ink sits half a pixel past the middle of its even-sized icon, so the square rounds the
+            //     same way.
+            QRectF square { ceil((width() - TAB_CLOSE_BUTTON_SIZE) / 2.0), ceil((height() - TAB_CLOSE_BUTTON_SIZE) / 2.0), TAB_CLOSE_BUTTON_SIZE, TAB_CLOSE_BUTTON_SIZE };
             painter.drawRoundedRect(square, TAB_BUTTON_RADIUS, TAB_BUTTON_RADIUS);
         }
     } else {
