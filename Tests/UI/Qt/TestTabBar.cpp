@@ -6,6 +6,7 @@
 
 #include <AK/ScopeGuard.h>
 #include <LibTest/TestCase.h>
+#include <UI/Qt/RimeTabStyle.h>
 #include <UI/Qt/StringUtils.h>
 #include <UI/Qt/SystemAppearance.h>
 #include <UI/Qt/TabBar.h>
@@ -32,7 +33,8 @@ static void populate_tab_bar(Ladybird::TabBar& bar, int tab_count)
     bar.show();
 }
 
-TEST_CASE(selected_horizontal_tab_has_a_flat_fill_and_an_open_bottom)
+// Frostmoth: the selected horizontal tab is Rime's pill, a translucent wash that stops short of the toolbar.
+TEST_CASE(selected_horizontal_tab_is_a_pill)
 {
     Ladybird::TabBar bar(nullptr);
     populate_tab_bar(bar, 2);
@@ -42,16 +44,14 @@ TEST_CASE(selected_horizontal_tab_has_a_flat_fill_and_an_open_bottom)
     image.fill(Qt::transparent);
     bar.render(&image, {}, {}, {});
 
+    auto pill_top = Ladybird::RimeTabStyle::PILL_TOP;
+    auto pill_bottom = pill_top + Ladybird::RimeTabStyle::PILL_HEIGHT;
     auto surface = image.pixelColor(center, 20);
-    EXPECT_EQ(surface.alpha(), 255);
-    EXPECT_EQ(image.pixelColor(center, bar.height() - 1), surface);
+    EXPECT_EQ(surface.alpha(), Ladybird::RimeTabStyle::chip_color(Ladybird::Theme::chrome_palette(bar), Ladybird::RimeTabStyle::Chip::SelectedTab).alpha());
     EXPECT_EQ(image.pixelColor(center, 11), surface);
-    EXPECT_EQ(image.pixelColor(center, 5), surface);
-    if (Ladybird::Theme::has_increased_contrast()) {
-        EXPECT_EQ(image.pixelColor(center, 4), Ladybird::Theme::chrome(bar).divider);
-    } else {
-        EXPECT_EQ(image.pixelColor(center, 4).alpha(), 0);
-    }
+    EXPECT_EQ(image.pixelColor(center, pill_bottom - 3), surface);
+    EXPECT_EQ(image.pixelColor(center, pill_top - 2).alpha(), 0);
+    EXPECT_EQ(image.pixelColor(center, bar.height() - 1).alpha(), 0);
 }
 
 TEST_CASE(selected_sidebar_tabs_have_a_flat_fill)
@@ -175,9 +175,10 @@ TEST_CASE(cut_tab_title_fades_without_splitting_glyphs)
     font.setStyleStrategy(QFont::NoSubpixelAntialias);
     QApplication::setFont(font);
 
-    // Both titles start at x=38. The horizontal tab has 3px before the fade and the vertical one has just 19px in all.
+    // The vertical title starts at x=38, and the horizontal one at x=40, its favicon being 10px inside Rime's pill. The
+    // horizontal tab has 7px before the fade and the vertical one has just 19px in all.
     for (auto scale : { 1.0, 1.25, 1.5, 2.0 }) {
-        check_tab_title_fade(Ladybird::TabLayout::Horizontal, 140, 65, scale);
+        check_tab_title_fade(Ladybird::TabLayout::Horizontal, 152, 71, scale);
         check_tab_title_fade(Ladybird::TabLayout::VerticalExpanded, 70, 57, scale);
     }
 }
@@ -234,7 +235,9 @@ TEST_CASE(horizontal_wheel_ticks_retarget_the_pending_destination)
     populate_tab_bar(bar, 6);
     bar.set_horizontal_tab_min_width_preset(WebView::HorizontalTabMinWidthPreset::Medium);
 
-    auto position = bar.tabRect(0).center();
+    // Frostmoth: a little left of the first tab's middle, as Rime's row leaves less room before it, so the tab is
+    // narrower and its middle closer to where the strip has scrolled to after 100 ms.
+    auto position = bar.tabRect(0).center() - QPoint(6, 0);
     for (int angle_delta : { -120, -120, 120 }) {
         QWheelEvent wheel_event(position, bar.mapToGlobal(position), {}, { 0, angle_delta }, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
         QCoreApplication::sendEvent(&bar, &wheel_event);
@@ -267,6 +270,10 @@ TEST_CASE(pressing_a_tab_close_button_stops_wheel_scrolling)
     auto* close_button = new Ladybird::TabBarButton({}, Ladybird::TabBarButton::Role::Close);
     bar.set_tab_close_button(2, close_button);
     bar.set_horizontal_tab_min_width_preset(WebView::HorizontalTabMinWidthPreset::Medium);
+    // Frostmoth: as in Rime, a tab shows its close button while the pointer is over it.
+    auto tab_center = bar.tabRect(2).center();
+    QMouseEvent hover(QEvent::MouseMove, tab_center, bar.mapToGlobal(tab_center), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(&bar, &hover);
     EXPECT(close_button->isVisible());
 
     auto button_position = close_button->rect().center();

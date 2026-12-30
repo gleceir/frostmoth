@@ -11,6 +11,7 @@
 #include <UI/Qt/ChromeStyle.h>
 #include <UI/Qt/Icon.h>
 #include <UI/Qt/LadybirdButton.h>
+#include <UI/Qt/RimeTabStyle.h>
 #include <UI/Qt/Theme.h>
 
 #include <QFocusEvent>
@@ -121,14 +122,12 @@ void LadybirdButton::paintEvent(QPaintEvent*)
     if (is_private) {
         paint_private_glyph(painter, tile_rect.center(), QColor(0xd8c8ff));
     } else {
-        auto mark_colors = Theme::logomark();
+        // Frostmoth: as in Rime, the mark is drawn in the icon color at half its strength.
         QRectF logomark_rect { QPointF(), LOGOMARK_SIZE };
         logomark_rect.moveCenter(tile_rect.center());
-        QLinearGradient gradient(0, 0, 1, 1);
-        gradient.setCoordinateMode(QGradient::ObjectMode);
-        gradient.setColorAt(0, mark_colors.start);
-        gradient.setColorAt(1, mark_colors.end);
-        paint_logomark(painter, logomark_rect, gradient);
+        auto mark_color = Theme::chrome(*this).icon;
+        mark_color.setAlphaF(mark_color.alphaF() * static_cast<float>(RimeTabStyle::MARK_OPACITY));
+        paint_logomark(painter, logomark_rect, mark_color);
     }
 
     // Focus is ringed only when it came from the keyboard.

@@ -74,6 +74,7 @@ add_library(ladybird_impl STATIC
     RemoteDownloads.cpp
     RemoteView.cpp
     ReportReview.cpp
+    RimeTabStyle.cpp
     ScreenshotSelectionOverlay.cpp
     ScreenshotViewer.cpp
     SessionHistorySnapshotStorage.cpp
