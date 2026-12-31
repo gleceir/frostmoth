@@ -2520,10 +2520,26 @@ Optional<ControlFrameColors> control_frame_colors(QAbstractButton const& button,
     if (frame_style == ControlFrameStyle::InteractionOnly) {
         // A frameless button can sit on the chrome or on a lighter tab, so its fills are translucent and deepen whatever
         // is below.
+        // NB: The chrome is that of the button's panel tone, if it has one, as on a toolbar that takes the page's color.
+        auto const& chrome = Theme::chrome(button);
+        // Frostmoth: in a translucent window, the buttons wash with their own foreground color, as Rime's do, which
+        //     shows on any page and on the acrylic alike.
+        if (window_is_translucent() && !is_in_tab_strip_button_group(button)) {
+            auto wash = chrome.text;
+            if (pressed) {
+                wash.setAlpha(0x24);
+                return ControlFrameColors { wash, Qt::transparent };
+            }
+            if (hovered) {
+                wash.setAlpha(0x14);
+                return ControlFrameColors { wash, Qt::transparent };
+            }
+            return {};
+        }
         if (pressed)
             return ControlFrameColors { Theme::panel().pressed, Qt::transparent };
         if (hovered)
-            return ControlFrameColors { is_in_tab_strip_button_group(button) ? Theme::chrome(button.palette()).strip_hover : Theme::chrome(button.palette()).hover, Qt::transparent };
+            return ControlFrameColors { is_in_tab_strip_button_group(button) ? chrome.strip_hover : chrome.hover, Qt::transparent };
         return {};
     }
 

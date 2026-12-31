@@ -165,7 +165,7 @@ protected:
             } else if (m_icon_motion_is_hovered && underMouse()) {
                 painter.setRenderHint(QPainter::Antialiasing, true);
                 painter.setPen(Qt::NoPen);
-                painter.setBrush(Theme::chrome(palette()).hover);
+                painter.setBrush(Theme::chrome(*this).hover);
                 painter.drawRoundedRect(QRectF(rect()), ChromeStyle::CONTROL_FRAME_RADIUS, ChromeStyle::CONTROL_FRAME_RADIUS);
                 painter.setRenderHint(QPainter::Antialiasing, false);
             }
