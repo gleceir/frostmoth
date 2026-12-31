@@ -97,6 +97,27 @@ QColor chrome_background(QPalette const& palette)
     return Theme::chrome(palette).toolbar;
 }
 
+bool window_is_translucent()
+{
+#if defined(AK_OS_WINDOWS)
+    // FROSTMOTH PROTOTYPE: while FROSTMOTH_ACRYLIC=1.
+    static bool const translucent = qEnvironmentVariableIntValue("FROSTMOTH_ACRYLIC") == 1;
+    return translucent;
+#else
+    return false;
+#endif
+}
+
+QColor chrome_fill(QPalette const& palette)
+{
+    return window_is_translucent() ? QColor(Qt::transparent) : chrome_background(palette);
+}
+
+QColor chrome_fill(QWidget const& widget)
+{
+    return window_is_translucent() ? QColor(Qt::transparent) : Theme::chrome(widget).toolbar;
+}
+
 QColor chrome_surface(QPalette const& palette)
 {
     return Theme::panel(palette).surface;
@@ -395,11 +416,21 @@ QWidget#LadybirdMenuZoomRow QPushButton#LadybirdMenuZoomLevel {{
 
 QString toolbar_container_style_sheet(QPalette const& palette)
 {
-    auto background_color = chrome_background(palette);
+    auto background_color = chrome_fill(palette);
     auto background = style_sheet_color(background_color);
     auto surface_hover = style_sheet_color(chrome_control_surface_hover(palette));
     auto surface_pressed = style_sheet_color(chrome_control_surface_pressed(palette));
-    auto separator = style_sheet_color(chrome_border(palette));
+    // Frostmoth: in a translucent window, the toolbar lies on the page's color, so its buttons wash with their own
+    // foreground color, as Rime's do, which shows on any page.
+    if (window_is_translucent()) {
+        auto wash = Theme::chrome(palette).text;
+        wash.setAlpha(0x14);
+        surface_hover = style_sheet_color(wash);
+        wash.setAlpha(0x24);
+        surface_pressed = style_sheet_color(wash);
+    }
+    // Frostmoth: the panel draws the line between the toolbar and the page itself.
+    auto separator = style_sheet_color(window_is_translucent() ? QColor(Qt::transparent) : chrome_border(palette));
     auto window_controls_separator = style_sheet_color(chrome_separator(palette));
     auto text = style_sheet_color(chrome_button_text(palette));
     auto disabled_text = style_sheet_color(chrome_muted_text(palette));
@@ -621,11 +652,28 @@ QString location_edit_style_sheet(QPalette const& palette)
     auto warning_hover = mix(chrome.warning_fill, chrome.warning_ink, 0.08);
     auto warning_pressed = mix(chrome.warning_fill, chrome.warning_ink, 0.16);
 
-    auto surface = style_sheet_color(surface_color);
-    auto hover = style_sheet_color(hover_color);
+    // Frostmoth: as in Rime, the field at rest is no box, only the address on the toolbar, and a faint wash shows that it
+    // can be clicked.
+    auto surface = style_sheet_color(Qt::transparent);
+    auto hover = style_sheet_color(chrome.hover);
+    auto icon_hover = style_sheet_color(chrome.hover);
+    auto icon_pressed = style_sheet_color(panel.pressed);
+    // In a translucent window, the field lies on the page's color, so it and the buttons in it wash with the text's
+    // color, as Rime's do.
+    if (window_is_translucent()) {
+        auto wash = [&](int alpha) {
+            auto color = chrome.text;
+            color.setAlpha(alpha);
+            return style_sheet_color(color);
+        };
+        hover = wash(0x0A);
+        icon_hover = wash(0x14);
+        icon_pressed = wash(0x24);
+    }
     auto focus = style_sheet_color(focus_color);
-    auto border = style_sheet_color(chrome.field_edge.alpha() ? chrome.field_edge : surface_color);
-    auto hover_border = style_sheet_color(chrome.field_edge.alpha() ? chrome.field_edge : hover_color);
+    auto border = style_sheet_color(Qt::transparent);
+    auto hover_border = style_sheet_color(Qt::transparent);
+    (void)hover_color;
     // NB: The focus ring is drawn right outside the field's edge, so the focused field's own border keeps to its fill.
     auto focus_border = style_sheet_color(chrome.field_edge.alpha() ? chrome.field_edge : focus_color);
     auto text = style_sheet_color(chrome.text);
@@ -739,7 +787,7 @@ QLineEdit#LadybirdLocationEdit QToolButton {{
 )",
                surface, hover, border, focus_border, text, placeholder, hover_border,
                not_secure_text, not_secure_background, not_secure_hover, not_secure_pressed, chip_text, chip_background, chip_hover, chip_pressed, focus, LOCATION_EDIT_CORNER_RADIUS,
-               style_sheet_color(chrome.hover), style_sheet_color(panel.pressed))
+               icon_hover, icon_pressed)
         + text_selection_style_sheet({ "QLineEdit#LadybirdLocationEdit" }, Theme::address_field_text_selection(palette, QPalette::Active),
             Theme::address_field_text_selection(palette, QPalette::Inactive));
 }
@@ -750,7 +798,7 @@ QString bookmarks_bar_style_sheet(QPalette const& palette, int corner_radius)
     auto pressed = style_sheet_color(Theme::panel().pressed);
     auto control_border = style_sheet_color(Qt::transparent);
     auto text = style_sheet_color(Theme::chrome(palette).text);
-    auto background = style_sheet_color(chrome_background(palette));
+    auto background = style_sheet_color(chrome_fill(palette));
     auto border = style_sheet_color(chrome_content_separator(palette));
 
     // NB: The bar is 30 px tall, its 24 px bookmarks two points off its top.
@@ -1284,8 +1332,9 @@ QWidget#LadybirdVerticalTabBar[verticalTabsPosition="right"] {{
 )"
 #endif
         ,
-        background, hover, pressed, control_border, text, close_hover, close_text, sidebar_separator, sidebar_separator_hover,
-        style_sheet_color(chrome_background(palette)));
+        // Frostmoth: in a translucent window, the strip and the sidebar leave the acrylic to show through.
+        window_is_translucent() ? QStringLiteral("transparent") : background, hover, pressed, control_border, text, close_hover, close_text, sidebar_separator, sidebar_separator_hover,
+        style_sheet_color(chrome_fill(palette)));
 }
 
 QString autocomplete_popup_style_sheet(QPalette const& palette)

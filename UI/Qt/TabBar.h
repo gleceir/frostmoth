@@ -470,6 +470,10 @@ private:
     // ending there until the sidebar is open, so the toolbar's other buttons stay in place under the sidebar.
     void rebuild_layout_for_vertical_tabs();
     void rebuild_page_column();
+    // Frostmoth: the toolbar and the page form one panel over the acrylic, in the page's color, as in Rime.
+    bool shows_page_panel() const;
+    void update_page_panel();
+    void paint_page_panel();
     void add_page_to_page_column();
     void place_toolbar_over_page_column();
     void update_vertical_tabs_column_margins();
@@ -539,6 +543,8 @@ private:
     QWidget* m_page_column { nullptr };
     QWidget* m_toolbar_placeholder { nullptr };
     bool m_toolbar_follows_page_column { false };
+    QPointer<Tab> m_page_panel_tab;
+    QColor m_page_panel_color;
     QWidget* m_tab_bar_row { nullptr };
     QWidget* m_vertical_tabs_reserved_space { nullptr };
     QWidget* m_vertical_tab_bar_column { nullptr };

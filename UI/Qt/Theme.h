@@ -89,6 +89,15 @@ ChromeColors const& chrome();
 // inside a window marked as private takes its colors from a palette marked as private.
 void mark_private_window(QWidget& window);
 QPalette chrome_palette(QWidget const&);
+
+// Frostmoth: chrome that takes the color of the page under it, as the toolbar does in Rime, takes the light or the dark
+// chrome to suit that color, whichever the browser's own theme is. The widget and everything in it follow its tone.
+enum class PanelTone : u8 {
+    None,
+    Light,
+    Dark,
+};
+void set_panel_tone(QWidget&, PanelTone);
 bool is_private(QPalette const&);
 ChromeColors const& chrome(QPalette const&);
 ChromeColors const& chrome(QWidget const&);

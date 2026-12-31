@@ -69,6 +69,11 @@ WindowActivity window_activity(QWidget const&);
 
 QColor chrome_tab_strip_background(QPalette const&);
 QColor chrome_background(QPalette const&);
+// Frostmoth: whether browser windows show the acrylic behind the chrome, and the color that the chrome's surfaces fill
+// with: none in a translucent window, so that the acrylic shows, and the chrome background otherwise.
+bool window_is_translucent();
+QColor chrome_fill(QPalette const&);
+QColor chrome_fill(QWidget const&);
 QColor chrome_surface(QPalette const&);
 QColor chrome_surface_recessed(QPalette const&);
 QColor chrome_surface_hover(QPalette const&);

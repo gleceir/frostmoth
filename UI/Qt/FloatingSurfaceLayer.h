@@ -36,6 +36,11 @@ public:
     FloatingSurfaceLayer(QWidget& surface, QWidget* shadow, qreal corner_radius);
     // The layer shows the surface as a color that fills it, and leaves its children to layers of their own.
     FloatingSurfaceLayer(QWidget& surface, QColor fill_color);
+
+    // Frostmoth: a layer for all of a window's content, under the window's other layers, for a window whose backdrop
+    // the Desktop Window Manager composes above what the window paints into itself. Widgets in a layer of their own
+    // stay in it.
+    static FloatingSurfaceLayer* create_for_window_content(QWidget& content);
     virtual ~FloatingSurfaceLayer() override;
 
     // The layer that shows a surface or the shadow it casts, if any.
@@ -93,6 +98,7 @@ private:
     bool m_needs_redraw { true };
     bool m_update_is_scheduled { false };
     bool m_is_rendering { false };
+    bool m_is_window_content { false };
 };
 
 }

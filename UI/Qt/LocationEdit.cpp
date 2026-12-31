@@ -499,6 +499,12 @@ LocationEdit::LocationEdit(QWidget* parent, WebView::Settings& settings, Nonnull
     m_completion_title->setFont(completion_title_font);
     m_completion_title->hide();
 
+    m_page_title_label = new QLabel(this);
+    m_page_title_label->setObjectName("LadybirdLocationPageTitle");
+    m_page_title_label->setAttribute(Qt::WA_TransparentForMouseEvents);
+    m_page_title_label->hide();
+    connect(this, &QLineEdit::textChanged, this, [this] { update_page_title(); });
+
     m_zoom_indicator_button = new ZoomButton(this);
     m_zoom_indicator_button->setObjectName("LadybirdLocationZoomIndicator");
     m_zoom_indicator_button->setCursor(Qt::ArrowCursor);
@@ -1052,6 +1058,7 @@ void LocationEdit::focusInEvent(QFocusEvent* event)
     m_has_user_edited_text = !m_url_is_hidden && !should_defer_full_url && m_url.has_value() && text() != editing_url();
 
     highlight_location();
+    update_page_title();
     show_focus_ring();
 
     if (!should_defer_full_url) {
@@ -1099,6 +1106,7 @@ void LocationEdit::focusOutEvent(QFocusEvent* event)
     deselect();
     setCursorPosition(0);
     highlight_location();
+    update_page_title();
 }
 
 void LocationEdit::update_focus_ring(qreal opacity)
@@ -1439,6 +1447,48 @@ void LocationEdit::update_text_margins()
     auto capitals_below_center = metrics.ascent() - (metrics.capHeight() + metrics.height()) / 2;
     auto bottom_margin = max(qRound(capitals_below_center * 2), 0);
     setTextMargins(m_text_leading_margin, 0, trailing_text_margin(), bottom_margin);
+    update_page_title();
+}
+
+void LocationEdit::set_page_title(QString const& title)
+{
+    if (m_page_title == title)
+        return;
+    m_page_title = title;
+    update_page_title();
+}
+
+// The title follows the address at rest, in the address's own font, and goes while the field is in use.
+void LocationEdit::update_page_title()
+{
+    if (!m_page_title_label)
+        return;
+    static constexpr int PAGE_TITLE_GAP = 12;
+    static constexpr int PAGE_TITLE_MINIMUM_WIDTH = 40;
+
+    auto shows = !hasFocus() && !m_is_editing_location && m_url.has_value() && !m_url_is_hidden && !text().isEmpty()
+        && text() == display_url() && !m_page_title.trimmed().isEmpty() && m_page_title != text();
+    if (shows) {
+        auto metrics = fontMetrics();
+        auto text_start = cursorRect().center().x() - metrics.horizontalAdvance(text().left(cursorPosition()));
+        auto x = text_start + metrics.horizontalAdvance(text()) + PAGE_TITLE_GAP;
+        auto available = width() - textMargins().right() - LOCATION_TEXT_PADDING - x;
+        shows = available >= PAGE_TITLE_MINIMUM_WIDTH;
+        if (shows) {
+            auto is_inactive = ChromeStyle::window_activity(*this) == ChromeStyle::WindowActivity::Inactive;
+            auto color = Theme::chrome(*this).muted;
+            if (is_inactive)
+                color.setAlphaF(color.alphaF() * 0.75f);
+            // NB: The field's style sheet would color the title as the address.
+            m_page_title_label->setStyleSheet(qformatted("color: {}; background: transparent;", ChromeStyle::style_sheet_color(color)));
+            m_page_title_label->setFont(font());
+            m_page_title_label->setText(metrics.elidedText(m_page_title.simplified(), Qt::ElideRight, available));
+            m_page_title_label->adjustSize();
+            auto label_top = cursorRect().center().y() - m_page_title_label->height() / 2;
+            m_page_title_label->move(x, label_top);
+        }
+    }
+    m_page_title_label->setVisible(shows);
 }
 
 int LocationEdit::trailing_text_margin() const

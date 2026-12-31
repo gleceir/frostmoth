@@ -13,6 +13,7 @@
 #include <LibWebView/FileDownloader.h>
 #include <LibWebView/Forward.h>
 #include <LibWebView/Settings.h>
+#include <UI/Qt/Theme.h>
 #include <UI/Qt/Menu.h>
 #include <UI/Qt/Popover.h>
 #include <UI/Qt/RemoteDownloads.h>
@@ -86,6 +87,8 @@ public:
     void update_window_control_icons();
     void set_vertical_tabs_enabled(bool);
     void set_bookmarks_bar_below(bool);
+    // Frostmoth: the toolbar's tone, which the address field's panel takes as well, since it lies in the window.
+    void set_panel_tone(Theme::PanelTone);
 
     ToolbarArrangement arrangement() const { return m_arrangement; }
     // The sidebar's own margin plus the given inset keeps the toolbar's contents clear of the sidebar's edges.
@@ -181,6 +184,7 @@ private:
     QWidget* m_sidebar_footer { nullptr };
     // The field's container floats in this panel over the field's slot, and grows while it lists suggestions.
     QPointer<FieldPanel> m_field_panel;
+    Theme::PanelTone m_panel_tone { Theme::PanelTone::None };
     QWidget* m_field_slot { nullptr };
     QWidget* m_suggestions_area { nullptr };
     bool m_window_controls_visible { false };

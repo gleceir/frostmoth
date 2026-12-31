@@ -11,6 +11,8 @@
 #include <AK/TemporaryChange.h>
 #include <AK/Time.h>
 #include <UI/Qt/FloatingSurfaceLayer.h>
+#include <UI/Qt/PageHost.h>
+#include <UI/Qt/WebContentView.h>
 
 #include <QBackingStore>
 #include <QChildEvent>
@@ -170,6 +172,8 @@ struct FloatingSurfaceVisual {
     QSize content_size;
     QSize shown_size;
     HWND window { nullptr };
+    // Frostmoth: the visual of a window's content lies under all of the window's other visuals.
+    bool is_window_content { false };
 
     bool attach(HWND);
     void detach();
@@ -205,7 +209,11 @@ static void restack(WindowTree& tree)
     // A visual whose surface is gone has no place, so it stacks below the others.
     for (auto* visual : tree.visuals)
         placed_visuals.append({ visual->surface ? stacking_position(*visual->surface) : Vector<int> {}, visual });
-    quick_sort(placed_visuals, [](auto const& a, auto const& b) { return stacks_below(a.position, b.position); });
+    quick_sort(placed_visuals, [](auto const& a, auto const& b) {
+        if (a.visual->is_window_content != b.visual->is_window_content)
+            return a.visual->is_window_content;
+        return stacks_below(a.position, b.position);
+    });
     for (size_t i = 0; i < placed_visuals.size(); ++i)
         tree.visuals[i] = placed_visuals[i].visual;
 
@@ -268,6 +276,9 @@ static bool is_painting_into_window(QWidget const& widget)
 }
 
 static constexpr char const* layer_property = "_ladybird_floating_surface_layer";
+
+// Frostmoth: the layer that renders its widgets at the moment, if any.
+static FloatingSurfaceLayer const* s_rendering_layer { nullptr };
 
 // The layers that have visuals, or wait for new ones while they are made again.
 static Vector<FloatingSurfaceLayer*> s_layers;
@@ -336,6 +347,20 @@ FloatingSurfaceLayer::FloatingSurfaceLayer(QWidget& surface, QColor fill_color)
     if (!s_layers_need_recovery && !create_visual())
         schedule_recovery();
     schedule_update();
+}
+
+FloatingSurfaceLayer* FloatingSurfaceLayer::create_for_window_content(QWidget& content)
+{
+    auto* layer = new FloatingSurfaceLayer(content, nullptr, 0);
+    layer->m_is_window_content = true;
+    if (layer->m_visual) {
+        layer->m_visual->is_window_content = true;
+        if (layer->m_visual->window) {
+            if (auto* tree = existing_tree_of_window(layer->m_visual->window))
+                restack(*tree);
+        }
+    }
+    return layer;
 }
 
 bool FloatingSurfaceLayer::create_visual()
@@ -489,8 +514,16 @@ bool FloatingSurfaceLayer::is_shown_in_layer(QObject const& object) const
     for (auto const* ancestor = &object; ancestor; ancestor = ancestor->parent()) {
         if (ancestor == m_surface || ancestor == m_shadow)
             return true;
-        if (auto const* widget = qobject_cast<QWidget const*>(ancestor); widget && widget->isWindow())
+        auto const* widget = qobject_cast<QWidget const*>(ancestor);
+        if (widget && widget->isWindow())
             return false;
+        // Frostmoth: a widget in a nearer layer is shown there, not in the window's content. A layer that fills its
+        // surface with a color shows only the surface itself.
+        if (m_is_window_content && widget) {
+            auto* other = of(const_cast<QWidget&>(*widget));
+            if (other && other != this && other->m_visual && (!other->m_fill_color.has_value() || ancestor == &object))
+                return false;
+        }
     }
     return false;
 }
@@ -503,6 +536,15 @@ bool FloatingSurfaceLayer::eventFilter(QObject* watched, QEvent* event)
 
     switch (event->type()) {
     case QEvent::Paint:
+        // Frostmoth: the page's window shows the page above the window's content, so the content leaves the view that
+        // the page lies in empty, as anything it painted there would cover the page.
+        if (m_is_window_content && s_rendering_layer == this) {
+            if (auto const* view = dynamic_cast<WebContentView const*>(watched); view && view->page_host() && view->page_host()->page_window_shows_page_of(*view))
+                return true;
+        }
+        // Frostmoth: the window's content shows nothing of this layer, as this layer shows it itself.
+        if (m_visual && shown_in_layer && s_rendering_layer && s_rendering_layer != this && s_rendering_layer->m_is_window_content)
+            return true;
         if (!m_visual || !shown_in_layer || !is_painting_into_window(static_cast<QWidget const&>(*watched)))
             break;
         if (m_fill_color.has_value())
@@ -754,6 +796,7 @@ bool FloatingSurfaceLayer::draw(QRect pixels_to_draw, QPoint origin, qreal devic
     }
     {
         TemporaryChange rendering { m_is_rendering, true };
+        TemporaryChange rendering_layer { s_rendering_layer, static_cast<FloatingSurfaceLayer const*>(this) };
         // A widget renders the part of itself that is asked for where the target offset says that part goes.
         // Rendering through a painter of our own would draw any child that has a graphics effect at twice its offset.
         auto draw_widget = [&](QWidget& widget) {

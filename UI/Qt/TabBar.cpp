@@ -3866,6 +3866,15 @@ void TabWidget::forget_view_of(Tab& tab)
 
 void TabWidget::show_page_of(Tab* tab)
 {
+    if (m_page_panel_tab != tab) {
+        if (m_page_panel_tab)
+            disconnect(m_page_panel_tab, &Tab::page_color_changed, this, nullptr);
+        m_page_panel_tab = tab;
+        if (tab)
+            connect(tab, &Tab::page_color_changed, this, [this] { update_page_panel(); });
+    }
+    update_page_panel();
+
     if (!tab || !tab->is_loaded()) {
         m_page_host->show_view(nullptr);
         return;
@@ -4433,6 +4442,9 @@ void TabWidget::dropEvent(QDropEvent* event)
 
 bool TabWidget::eventFilter(QObject* watched, QEvent* event)
 {
+    if (watched == m_page_column && event->type() == QEvent::Paint && shows_page_panel())
+        paint_page_panel();
+
     if (watched == m_tab_bar && (event->type() == QEvent::Move || event->type() == QEvent::Resize))
         place_horizontal_new_tab_button();
 
@@ -4458,6 +4470,9 @@ bool TabWidget::eventFilter(QObject* watched, QEvent* event)
 
     // The tab bar paints the selected tab and its feet over this line.
     if (watched == m_tab_bar_row && event->type() == QEvent::Paint) {
+        // Frostmoth: the acrylic between the tab row and the page panel stands in for the line.
+        if (shows_page_panel())
+            return true;
         QPainter painter(m_tab_bar_row);
         painter.fillRect(0, m_tab_bar_row->height() - 1, m_tab_bar_row->width(), 1, Theme::chrome(*this).divider);
         return true;
@@ -5481,7 +5496,7 @@ void TabWidget::rebuild_layout_for_vertical_tabs()
 void TabWidget::update_sidebar_header_background(QWidget& widget) const
 {
     auto palette = widget.palette();
-    palette.setColor(QPalette::Window, Theme::chrome(*this).toolbar);
+    palette.setColor(QPalette::Window, ChromeStyle::chrome_fill(*this));
     widget.setPalette(palette);
 }
 
@@ -5501,9 +5516,11 @@ void TabWidget::paint_vertical_tabs_column()
     auto divider_top = 0;
     if ((m_vertical_tabs_expanded || m_vertical_tabs_toggling) && !toolbar_is_in_sidebar()) {
         divider_top = WindowToolbar::toolbar_height(should_show_window_controls_in_tab_toolbar());
-        painter.fillRect(QRect(page_edge_x, 0, 1, divider_top), chrome.toolbar);
+        painter.fillRect(QRect(page_edge_x, 0, 1, divider_top), ChromeStyle::chrome_fill(*this));
     }
-    painter.fillRect(QRect(page_edge_x, divider_top, 1, column_rect.height() - divider_top), chrome.divider);
+    // Frostmoth: the page panel's own edge stands in for the line.
+    if (!shows_page_panel())
+        painter.fillRect(QRect(page_edge_x, divider_top, 1, column_rect.height() - divider_top), chrome.divider);
 }
 
 void TabWidget::update_vertical_tabs_column_margins()
@@ -5551,6 +5568,70 @@ void TabWidget::rebuild_page_column()
     m_toolbar_placeholder->setVisible(m_tab_bar_visible);
     m_page_column_layout->addWidget(m_toolbar_placeholder);
     add_page_to_page_column();
+}
+
+// Space between the panel and the window's edges, where the acrylic shows, and the panel's corners, as in Rime. The side
+// that meets the sidebar has none.
+static constexpr int PAGE_PANEL_MARGIN = 4;
+static constexpr qreal PAGE_PANEL_CORNER_RADIUS = 8;
+
+bool TabWidget::shows_page_panel() const
+{
+    return ChromeStyle::window_is_translucent() && m_tab_bar_visible && !window()->isFullScreen() && !m_page_column->isHidden();
+}
+
+void TabWidget::update_page_panel()
+{
+    if (!m_page_column_layout)
+        return;
+    QMargins margins;
+    if (shows_page_panel()) {
+        margins = { PAGE_PANEL_MARGIN, 0, PAGE_PANEL_MARGIN, PAGE_PANEL_MARGIN };
+        if (m_tab_bar->tab_layout() != TabLayout::Horizontal && m_vertical_tabs_expanded) {
+            margins.setTop(PAGE_PANEL_MARGIN);
+            (vertical_tabs_are_on_right() ? margins.setRight(0) : margins.setLeft(0));
+        } else if (m_tab_bar->tab_layout() != TabLayout::Horizontal) {
+            (vertical_tabs_are_on_right() ? margins.setRight(0) : margins.setLeft(0));
+        }
+    }
+    if (m_page_column_layout->contentsMargins() != margins)
+        m_page_column_layout->setContentsMargins(margins);
+
+    auto color = m_page_panel_tab ? m_page_panel_tab->page_color() : QColor {};
+    if (!color.isValid())
+        color = ChromeStyle::chrome_background(Theme::chrome_palette(*this));
+    m_page_panel_color = color;
+
+    // The toolbar's text and icons suit the page's color, as the toolbar takes it.
+    auto tone = Theme::PanelTone::None;
+    if (shows_page_panel() && m_toolbar_follows_page_column)
+        tone = color.lightnessF() < 0.5 ? Theme::PanelTone::Dark : Theme::PanelTone::Light;
+    m_toolbar->set_panel_tone(tone);
+#ifdef LADYBIRD_QT_USE_WIN32_PAGE_WINDOW
+    m_page_host->set_page_window_corner_radius(shows_page_panel() ? PAGE_PANEL_CORNER_RADIUS : 0);
+#endif
+    m_page_column->update();
+}
+
+// The panel lies in the window's content, which lies above the page's window, so it fills only what heads the page.
+void TabWidget::paint_page_panel()
+{
+    auto panel = QRectF(m_page_column->rect()).marginsRemoved(QMarginsF(m_page_column_layout->contentsMargins()));
+    auto page_top = m_stacked_widget->mapTo(m_page_column, QPoint {}).y();
+    if (page_top <= panel.top())
+        return;
+
+    QPainter painter(m_page_column);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setClipRect(QRectF(panel.left(), panel.top(), panel.width(), page_top - panel.top()));
+    QPainterPath path;
+    path.addRoundedRect(panel, PAGE_PANEL_CORNER_RADIUS, PAGE_PANEL_CORNER_RADIUS);
+    painter.fillPath(path, m_page_panel_color);
+
+    // A faint line of the toolbar's own contrast color between the toolbar and the page.
+    auto divider = m_page_panel_color.lightnessF() < 0.5 ? QColor(255, 255, 255, 0x14) : QColor(0, 0, 0, 0x14);
+    painter.setClipping(false);
+    painter.fillRect(QRectF(panel.left(), page_top - 1, panel.width(), 1), divider);
 }
 
 // The notification bars and then the bookmarks bar head the page, unless the bookmarks bar only shows over the page
@@ -5726,7 +5807,7 @@ void TabWidget::update_vertical_tabs_content_separator()
     m_collapsed_sidebar_top_edge->setVisible(show_top_edge);
     if (show_top_edge) {
         auto palette = m_collapsed_sidebar_top_edge->palette();
-        palette.setColor(QPalette::Window, Theme::chrome(*this).toolbar);
+        palette.setColor(QPalette::Window, ChromeStyle::chrome_fill(*this));
         m_collapsed_sidebar_top_edge->setPalette(palette);
         auto sidebar_width = current_vertical_tabs_width();
         m_collapsed_sidebar_top_edge->setGeometry(vertical_tabs_are_on_right() ? width() - sidebar_width : 0, max(0, m_toolbar->height() - 1), sidebar_width, 1);
@@ -5892,6 +5973,7 @@ void TabWidget::update_tab_chrome_visibility()
         m_window_controls_reveal->release();
     }
     m_window_controls->setVisible(show_window_controls);
+    update_page_panel();
 }
 
 void TabWidget::recreate_icons()
@@ -5937,7 +6019,7 @@ void TabWidget::update_chrome_style()
     if (m_window_controls_reveal)
         m_window_controls_reveal->setStyleSheet(style_sheet);
     auto reserved_space_palette = m_vertical_tabs_reserved_space->palette();
-    reserved_space_palette.setColor(QPalette::Window, ChromeStyle::chrome_background(Theme::chrome_palette(*this)));
+    reserved_space_palette.setColor(QPalette::Window, ChromeStyle::chrome_fill(Theme::chrome_palette(*this)));
     m_vertical_tabs_reserved_space->setPalette(reserved_space_palette);
     if (m_all_tabs_popover)
         m_all_tabs_popover->update_chrome_style(palette());

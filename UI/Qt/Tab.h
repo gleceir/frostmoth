@@ -166,6 +166,8 @@ public:
     void clear_attention() { m_needs_attention = false; }
     void set_needs_attention(bool needs_attention) { m_needs_attention = needs_attention; }
     QString title() const;
+    // Frostmoth: the color of the page's background, which the toolbar takes as in Rime. Invalid until it is known.
+    QColor page_color() const;
 
     QMenu* context_menu() const { return m_context_menu; }
 
@@ -220,6 +222,7 @@ signals:
     void loading_changed();
     void performance_stats_changed();
     void loaded();
+    void page_color_changed();
 
 private:
     void create_tab_shell();
@@ -287,6 +290,7 @@ private:
     Optional<WakeLock::DisplaySleepInhibitor> m_screen_display_sleep_inhibitor;
     BrowserWindow* m_window { nullptr };
     QString m_title;
+    QColor m_page_color;
     Optional<QString> m_fixed_title;
     Optional<u64> m_report_review_navigation_listener;
     bool m_has_loaded_report_review_page { false };

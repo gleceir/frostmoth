@@ -832,7 +832,7 @@ private:
         QPainter painter(this);
         auto const& chrome = Theme::chrome(*this);
         if (!m_expanded) {
-            painter.fillRect(rect(), chrome.toolbar);
+            painter.fillRect(rect(), ChromeStyle::chrome_fill(*this));
             return;
         }
 #if defined(AK_OS_MACOS)
@@ -1657,9 +1657,18 @@ void WindowToolbar::host_field_in_panel()
         widget->installEventFilter(this);
 }
 
+void WindowToolbar::set_panel_tone(Theme::PanelTone tone)
+{
+    m_panel_tone = tone;
+    Theme::set_panel_tone(*this, tone);
+    if (m_field_panel)
+        Theme::set_panel_tone(*m_field_panel, tone);
+}
+
 void WindowToolbar::create_field_panel()
 {
     m_field_panel = new FieldPanel(*window());
+    Theme::set_panel_tone(*m_field_panel, m_panel_tone);
     m_field_panel->setStyleSheet(styleSheet());
     m_field_panel->installEventFilter(this);
     auto* panel_layout = new QVBoxLayout(m_field_panel);
@@ -1838,7 +1847,8 @@ void WindowToolbar::set_arrangement(ToolbarArrangement arrangement, bool window_
     }
 
     if (m_location_edit) {
-        m_location_edit->set_shows_host_only(arrangement == ToolbarArrangement::Sidebar);
+        // Frostmoth: the field at rest shows the host, followed by the page's title, as in Rime.
+        m_location_edit->set_shows_host_only(true);
         m_location_edit->set_suggestions_host(m_suggestions_area);
     }
     update_field_panel();
@@ -1984,7 +1994,7 @@ void WindowToolbar::show_location_edit(LocationEdit* location_edit)
     }
     m_location_edit = location_edit;
     if (location_edit) {
-        location_edit->set_shows_host_only(m_arrangement == ToolbarArrangement::Sidebar);
+        location_edit->set_shows_host_only(true);
         location_edit->set_suggestions_host(m_suggestions_area);
         QObject::connect(location_edit, &LocationEdit::editing_location_changed, this, &WindowToolbar::update_field_panel, Qt::UniqueConnection);
         location_edit->installEventFilter(this);
@@ -2245,7 +2255,7 @@ void WindowToolbar::update_chrome_style()
     m_navigation_buttons->setStyleSheet(style_sheet);
     auto const& colors = Theme::chrome(Theme::chrome_palette(*this));
     auto row_palette = m_performance_monitor_row->palette();
-    row_palette.setColor(QPalette::Window, colors.toolbar);
+    row_palette.setColor(QPalette::Window, ChromeStyle::chrome_fill(*this));
     row_palette.setColor(QPalette::WindowText, colors.text);
     m_performance_monitor_row->setPalette(row_palette);
     if (m_field_panel) {

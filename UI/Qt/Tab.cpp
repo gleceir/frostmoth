@@ -400,6 +400,16 @@ void Tab::initialize(Optional<u64> hub_view_id)
         view().setFocus();
     });
 
+#if !defined(LADYBIRD_QT_USE_IOSURFACE_LAYER)
+    view().on_page_background_color_change = [this](Gfx::Color color) {
+        auto page_color = QColor(color.red(), color.green(), color.blue());
+        if (m_page_color == page_color)
+            return;
+        m_page_color = page_color;
+        emit page_color_changed();
+    };
+#endif
+
     view().on_title_change = [this](auto const& title) {
         auto new_title = qstring_from_utf16_string(title);
         if (!m_is_loading && !m_title.isEmpty() && new_title != m_title && m_window->current_tab() != this)
@@ -896,6 +906,14 @@ QIcon Tab::tab_icon() const
     return favicon();
 }
 
+QColor Tab::page_color() const
+{
+    if (m_page_color.isValid() || !is_loaded())
+        return m_page_color;
+    auto color = view().page_background_color();
+    return QColor(color.red(), color.green(), color.blue());
+}
+
 QString Tab::title() const
 {
     auto title = m_fixed_title.value_or(m_title);
@@ -952,6 +970,8 @@ void Tab::leave_report_review()
 
 void Tab::update_tab_title()
 {
+    if (m_location_edit)
+        m_location_edit->set_page_title(title());
     emit title_changed(tab_index(), title());
 }
 

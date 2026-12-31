@@ -78,6 +78,7 @@ public:
     void set_url_is_hidden(bool);
     // While idle, a website's address shows only up to its host, as where the field is narrow, in the sidebar.
     void set_shows_host_only(bool);
+    void set_page_title(QString const&);
     // While a host is set, the suggestions are listed in it instead of in a popup below the field.
     void set_suggestions_host(QWidget*);
     bool is_editing_location() const { return m_is_editing_location; }
@@ -150,6 +151,7 @@ private:
     void update_trailing_action_visibility();
     void slide_site_settings_knobs(qreal travel);
     void update_completion_title();
+    void update_page_title();
     void highlight_location();
     Optional<URL::URL> url_shown_for_editing() const;
     Optional<QString> selected_url_to_copy() const;
@@ -179,6 +181,9 @@ private:
     QVariantAnimation* m_zoom_indicator_fade { nullptr };
     Vector<InUseChip*> m_in_use_chips;
     QLabel* m_completion_title { nullptr };
+    // Frostmoth: the page's title, dimmed, after the address while the field is at rest, as in Rime.
+    QLabel* m_page_title_label { nullptr };
+    QString m_page_title;
     // The editing icon on the button, unless it has to be set afresh.
     Optional<WebView::Omnibox::EditingIcon::Kind> m_editing_icon_kind;
     ByteBuffer m_editing_favicon_png;

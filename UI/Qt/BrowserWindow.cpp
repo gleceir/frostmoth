@@ -81,6 +81,10 @@
 
 #if defined(AK_OS_WINDOWS)
 #    include <AK/Windows.h>
+#    include <UI/Qt/WindowBackdropWindows.h>
+#    if defined(USE_DIRECTX)
+#        include <UI/Qt/FloatingSurfaceLayer.h>
+#    endif
 #    include <dwmapi.h>
 #endif
 
@@ -491,6 +495,11 @@ BrowserWindow::BrowserWindow(Vector<URL::URL> const& initial_urls, IsPopupWindow
     // Wayland uses the window mask for input only, so the corners also need a transparent background.
     if (QGuiApplication::platformName().startsWith("wayland"))
         setAttribute(Qt::WA_TranslucentBackground);
+#    if defined(AK_OS_WINDOWS)
+    // FROSTMOTH PROTOTYPE: acrylic behind the chrome, while FROSTMOTH_ACRYLIC=1.
+    if (ChromeStyle::window_is_translucent())
+        setAttribute(Qt::WA_TranslucentBackground);
+#    endif
 #endif
     setAttribute(Qt::WA_OpaquePaintEvent, !testAttribute(Qt::WA_TranslucentBackground));
 #if defined(AK_OS_MACOS)
@@ -623,6 +632,11 @@ BrowserWindow::BrowserWindow(Vector<URL::URL> const& initial_urls, IsPopupWindow
 BrowserWindow::~BrowserWindow()
 {
     qApp->removeEventFilter(this);
+#if defined(AK_OS_WINDOWS)
+    // FROSTMOTH PROTOTYPE: the material goes before the window does.
+    if (internalWinId() != 0)
+        WindowBackdrop::detach(reinterpret_cast<HWND>(internalWinId()));
+#endif
     clear_resize_cursor();
 
     // NB: A window that goes away without a close event tells the Hub that it closes too, before its tabs do.
@@ -2936,7 +2950,8 @@ void BrowserWindow::give_frameless_window_native_frame_styles()
     if (!windowFlags().testFlag(Qt::FramelessWindowHint) || internalWinId() == 0)
         return;
     auto window = reinterpret_cast<HWND>(internalWinId());
-    static constexpr LONG_PTR frame_styles = WS_THICKFRAME | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
+    // FROSTMOTH PROTOTYPE: a translucent window goes without the system menu, see below.
+    LONG_PTR const frame_styles = WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | (testAttribute(Qt::WA_TranslucentBackground) ? 0 : WS_CAPTION);
     auto style = GetWindowLongPtrW(window, GWL_STYLE);
     if ((style & frame_styles) != frame_styles) {
         SetWindowLongPtrW(window, GWL_STYLE, style | frame_styles);
@@ -2945,6 +2960,50 @@ void BrowserWindow::give_frameless_window_native_frame_styles()
     // A window that started out as a popup is not rounded unless it asks to be.
     DWM_WINDOW_CORNER_PREFERENCE corner_preference = DWMWCP_ROUND;
     DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, &corner_preference, sizeof(corner_preference));
+
+    // FROSTMOTH PROTOTYPE: Qt makes a frameless window with alpha layered, which it draws as one flat picture. Without
+    // the flag, it copies its surface into the window, and DWM shows the backdrop through the transparent parts.
+    if (testAttribute(Qt::WA_TranslucentBackground)) {
+        auto ex_style = GetWindowLongPtrW(window, GWL_EXSTYLE);
+        if (ex_style & WS_EX_LAYERED) {
+            SetWindowLongPtrW(window, GWL_EXSTYLE, ex_style & ~WS_EX_LAYERED);
+            // What Qt drew while the window was layered never reached the window's own surface, so all of it is drawn
+            // again.
+            QTimer::singleShot(0, this, [this] { update(); });
+        }
+        // With the frame extended over the whole window, DWM would draw its own caption buttons under the chrome's.
+        // A window without a caption has none.
+        auto style = GetWindowLongPtrW(window, GWL_STYLE);
+        if ((style & WS_CAPTION) == WS_CAPTION) {
+            SetWindowLongPtrW(window, GWL_STYLE, (style & ~WS_CAPTION) | WS_BORDER);
+            SetWindowPos(window, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        }
+        MARGINS margins { -1, -1, -1, -1 };
+        DwmExtendFrameIntoClientArea(window, &margins);
+        BOOL dark = Theme::is_dark(*this) ? TRUE : FALSE;
+        DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
+        if (auto* content = centralWidget()) {
+#    if defined(USE_DIRECTX)
+            auto allow_winui = FloatingSurfaceLayer::are_available();
+#    else
+            auto allow_winui = false;
+#    endif
+            auto material = WindowBackdrop::attach(window, Theme::is_dark(*this), allow_winui);
+#    if defined(USE_DIRECTX)
+            // WinUI's acrylic lies above what the window paints into itself, so the window's content shows in a layer
+            // above the acrylic. Once layers fail for good, the window takes DWM's acrylic, which lies under it.
+            if (material == WindowBackdrop::Material::WinUIAcrylic && !FloatingSurfaceLayer::of(*content)) {
+                FloatingSurfaceLayer::create_for_window_content(*content);
+                FloatingSurfaceLayer::on_unavailable([window = QPointer { this }] {
+                    if (window)
+                        window->give_frameless_window_native_frame_styles();
+                });
+            }
+#    else
+            (void)material;
+#    endif
+        }
+    }
 }
 
 // A maximized window with the styles of a resizable frame hangs past the edges of the work area by as much as the frame
@@ -3023,6 +3082,14 @@ void BrowserWindow::paintEvent(QPaintEvent* event)
 
     QPainter painter(this);
     if (!should_draw_window_border()) {
+#if defined(AK_OS_WINDOWS)
+        // FROSTMOTH PROTOTYPE: the Glacier tint over the acrylic, in place of the opaque background.
+        if (testAttribute(Qt::WA_TranslucentBackground)) {
+            painter.setCompositionMode(QPainter::CompositionMode_Source);
+            painter.fillRect(rect(), WindowBackdrop::tint(reinterpret_cast<HWND>(internalWinId()), Theme::is_dark(*this), window_background()));
+            return;
+        }
+#endif
 #if !defined(AK_OS_MACOS)
         painter.fillRect(rect(), window_background());
 #endif

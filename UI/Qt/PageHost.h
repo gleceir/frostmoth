@@ -103,6 +103,8 @@ public:
     void overlays_of_view_may_have_changed(WebContentView&);
     void update_remote_layer_window_position();
     void set_clip_page_window_to_widget(bool);
+    // Frostmoth: the page's window rounds its bottom corners where it ends the page panel, as in Rime.
+    void set_page_window_corner_radius(qreal);
 #endif
 
 #ifdef LADYBIRD_QT_USE_VULKAN_WINDOW
@@ -201,6 +203,8 @@ private:
     Optional<QPoint> m_remote_layer_window_position;
     bool m_clip_page_window_to_widget { false };
     Optional<QSize> m_page_window_clip;
+    qreal m_page_window_corner_radius { 0 };
+    int m_page_window_clip_radius { 0 };
 #endif
 
 #ifdef LADYBIRD_QT_USE_VULKAN_WINDOW

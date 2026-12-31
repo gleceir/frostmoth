@@ -84,6 +84,14 @@ void PageHost::remote_layer_changed(Compositing::RemoteLayerHostHandle host_hand
         m_shown_view->schedule_repaint();
 }
 
+void PageHost::set_page_window_corner_radius(qreal radius)
+{
+    if (m_page_window_corner_radius == radius)
+        return;
+    m_page_window_corner_radius = radius;
+    update_remote_layer_window_position();
+}
+
 void PageHost::set_clip_page_window_to_widget(bool clip)
 {
     if (m_clip_page_window_to_widget == clip)
@@ -112,14 +120,30 @@ void PageHost::place_remote_layer_window(LayerUpdateStage stage)
     if (!m_remote_layer_window || !m_covered_widget)
         return;
     auto device_pixel_ratio = m_shown_view ? m_shown_view->device_pixel_ratio() : m_covered_widget->devicePixelRatioF();
-    auto clip = m_clip_page_window_to_widget ? Optional<QSize> { m_covered_widget->size() * device_pixel_ratio } : Optional<QSize> {};
-    if (clip != m_page_window_clip) {
-        auto region = clip.has_value() ? CreateRectRgn(0, 0, clip->width(), clip->height()) : nullptr;
+    // A window with rounded corners is clipped to the widget as well, since its region is as large as the widget.
+    auto radius = qRound(m_page_window_corner_radius * device_pixel_ratio);
+    auto clip = m_clip_page_window_to_widget || radius > 0 ? Optional<QSize> { m_covered_widget->size() * device_pixel_ratio } : Optional<QSize> {};
+    if (clip != m_page_window_clip || radius != m_page_window_clip_radius) {
+        HRGN region = nullptr;
+        if (clip.has_value()) {
+            auto width = clip->width();
+            auto height = clip->height();
+            region = CreateRectRgn(0, 0, width, max(0, height - radius));
+            if (region && radius > 0) {
+                // NB: The corners of a rounded region reach one pixel short of its right and bottom edges.
+                if (auto rounded = CreateRoundRectRgn(0, 0, width + 1, height + 1, radius * 2, radius * 2)) {
+                    CombineRgn(region, region, rounded, RGN_OR);
+                    DeleteObject(rounded);
+                }
+            }
+        }
         if (!clip.has_value() || region) {
-            if (SetWindowRgn(static_cast<HWND>(m_remote_layer_window), region, TRUE))
+            if (SetWindowRgn(static_cast<HWND>(m_remote_layer_window), region, TRUE)) {
                 m_page_window_clip = clip;
-            else if (region)
+                m_page_window_clip_radius = radius;
+            } else if (region) {
                 DeleteObject(region);
+            }
         }
     }
     auto position = m_covered_widget->mapTo(m_covered_widget->window(), QPoint { 0, 0 }) * device_pixel_ratio;

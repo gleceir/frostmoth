@@ -413,12 +413,42 @@ void mark_private_window(QWidget& window)
 }
 
 // NB: A palette is marked as private by its color for visited links, which nothing in the chrome uses.
+static constexpr auto PANEL_TONE_PROPERTY = "frostmothPanelTone";
+// NB: Like a private palette, a palette with a tone is marked by its color for visited links.
+static QColor const light_panel_marker { 1, 2, 3, 4 };
+static QColor const dark_panel_marker { 4, 3, 2, 1 };
+
 QPalette chrome_palette(QWidget const& widget)
 {
     auto palette = widget.palette();
-    if (auto const* window = widget.window(); window && window->property(PRIVATE_WINDOW_PROPERTY).toBool())
+    if (auto const* window = widget.window(); window && window->property(PRIVATE_WINDOW_PROPERTY).toBool()) {
         palette.setColor(QPalette::LinkVisited, private_chrome.strip);
+        return palette;
+    }
+    for (auto const* ancestor = &widget; ancestor; ancestor = ancestor->isWindow() ? nullptr : ancestor->parentWidget()) {
+        auto tone = static_cast<PanelTone>(ancestor->property(PANEL_TONE_PROPERTY).toInt());
+        if (tone == PanelTone::None)
+            continue;
+        palette.setColor(QPalette::LinkVisited, tone == PanelTone::Light ? light_panel_marker : dark_panel_marker);
+        break;
+    }
     return palette;
+}
+
+void set_panel_tone(QWidget& widget, PanelTone tone)
+{
+    if (static_cast<PanelTone>(widget.property(PANEL_TONE_PROPERTY).toInt()) == tone)
+        return;
+    widget.setProperty(PANEL_TONE_PROPERTY, static_cast<int>(tone));
+    // The chrome restyles itself as its palette changes, which a tone stands in for.
+    auto restyle = [](QWidget& widget) {
+        QEvent event(QEvent::PaletteChange);
+        QCoreApplication::sendEvent(&widget, &event);
+        widget.update();
+    };
+    restyle(widget);
+    for (auto* child : widget.findChildren<QWidget*>())
+        restyle(*child);
 }
 
 bool is_private(QPalette const& palette)
@@ -428,8 +458,13 @@ bool is_private(QPalette const& palette)
 
 ChromeColors const& chrome(QPalette const& palette)
 {
-    if (!is_private(palette))
+    if (!is_private(palette)) {
+        if (!has_increased_contrast() && palette.color(QPalette::LinkVisited) == light_panel_marker)
+            return s_light_chrome;
+        if (!has_increased_contrast() && palette.color(QPalette::LinkVisited) == dark_panel_marker)
+            return s_dark_chrome;
         return chrome();
+    }
 #if defined(AK_OS_MACOS)
     return has_increased_contrast() ? dark_increased_contrast_chrome : private_chrome;
 #else
@@ -444,6 +479,10 @@ ChromeColors const& chrome(QWidget const& widget)
 
 bool is_dark(QPalette const& palette)
 {
+    if (!has_increased_contrast() && palette.color(QPalette::LinkVisited) == light_panel_marker)
+        return false;
+    if (!has_increased_contrast() && palette.color(QPalette::LinkVisited) == dark_panel_marker)
+        return true;
     return is_private(palette) || is_dark();
 }
 

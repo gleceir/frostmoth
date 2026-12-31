@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+#include <UI/Qt/ChromeStyle.h>
 #include <UI/Qt/Motion.h>
 #include <UI/Qt/SystemAppearance.h>
 #include <UI/Qt/Theme.h>
@@ -195,7 +196,7 @@ void WindowControlsReveal::paintEvent(QPaintEvent*)
 {
     QPainter painter(this);
     auto const& chrome = Theme::chrome(*this);
-    painter.fillRect(rect(), chrome.toolbar);
+    painter.fillRect(rect(), ChromeStyle::chrome_fill(*this));
     painter.fillRect(window_controls_on_left() ? width() - 1 : 0, 0, 1, height(), chrome.divider);
     painter.fillRect(0, height() - 1, width(), 1, chrome.divider);
 }
