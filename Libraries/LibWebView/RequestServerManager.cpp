@@ -50,6 +50,15 @@ RequestServerInstance::RequestServerInstance(BrowsingSession& session, Optional<
 
 RequestServerInstance::~RequestServerInstance() = default;
 
+bool RequestServerInstance::is_idle() const
+{
+    // NB: RequestServer reports over one connection that a client is gone, and over another that a request of the UI
+    //     process has finished. So the last client can go before the UI process hears of the end of a download.
+    return m_client_ids.is_empty()
+        && !m_has_detached_websockets
+        && !(m_ui_client && m_ui_client->has_unfinished_requests());
+}
+
 bool RequestServerInstance::has_client_or_ui_client(int client_id) const
 {
     return has_client(client_id) || (m_ui_client && m_ui_client->request_server_client_id() == client_id);
@@ -87,6 +96,10 @@ RequestServerManager& RequestServerManager::the()
 RequestServerManager::RequestServerManager()
     : m_maximum_site_instances(Application::request_server_options().maximum_site_request_servers)
 {
+#ifdef AK_OS_WINDOWS
+    m_system_certificates = make<SystemCertificates>(read_certificate_stores_of_windows, [this](auto changed) { did_read_system_certificates(changed); });
+#endif
+
     if (!uses_site_request_servers())
         return;
 
@@ -161,6 +174,25 @@ ErrorOr<NonnullRefPtr<RequestServerInstance>> RequestServerManager::launch(Nonnu
     return instance;
 }
 
+void RequestServerManager::read_system_certificates_for(RequestServerInstance& instance)
+{
+    instance.m_has_system_certificates = false;
+    instance.m_may_ask_for_system_certificates = false;
+    if (m_system_certificates)
+        m_system_certificates->read();
+}
+
+void RequestServerManager::did_read_system_certificates(SystemCertificates::Changed changed)
+{
+    for (auto& instance : m_instances) {
+        if (changed == SystemCertificates::Changed::No && instance->m_has_system_certificates)
+            continue;
+        instance->m_has_system_certificates = true;
+        instance->m_may_ask_for_system_certificates = !m_system_certificates->know_all_restrictions();
+        instance->control_client().async_set_system_certificates(m_system_certificates->roots(), m_system_certificates->intermediates(), m_system_certificates->disallowed(), m_system_certificates->know_all_restrictions());
+    }
+}
+
 ErrorOr<void> RequestServerManager::launch_process(RequestServerInstance& instance)
 {
     // Private sessions keep nothing on disk. Every RequestServer of a session would open the same cache otherwise.
@@ -175,6 +207,13 @@ ErrorOr<void> RequestServerManager::launch_process(RequestServerInstance& instan
         if (auto instance = weak_instance.strong_ref())
             the().client_disconnected(*instance, client_id);
     };
+    control_client->on_detached_websockets_changed = [weak_instance](bool has_detached_websockets) {
+        auto instance = weak_instance.strong_ref();
+        if (!instance)
+            return;
+        instance->m_has_detached_websockets = has_detached_websockets;
+        the().did_finish_work(*instance);
+    };
     control_client->on_request_server_died = [weak_instance] {
         if (auto instance = weak_instance.strong_ref())
             the().did_lose_process(*instance);
@@ -182,6 +221,10 @@ ErrorOr<void> RequestServerManager::launch_process(RequestServerInstance& instan
     control_client->on_disk_cache_size_changed = [weak_instance](u64 size) {
         if (auto instance = weak_instance.strong_ref())
             the().disk_cache_size_changed(*instance, size);
+    };
+    control_client->on_needs_system_certificates = [weak_instance] {
+        if (auto instance = weak_instance.strong_ref(); instance && instance->m_may_ask_for_system_certificates)
+            the().read_system_certificates_for(*instance);
     };
     control_client->on_look_up_known_hsts_host = [weak_instance](int client_id, String const& host) {
         auto instance = weak_instance.strong_ref();
@@ -199,11 +242,17 @@ ErrorOr<void> RequestServerManager::launch_process(RequestServerInstance& instan
         (void)send_sync_to_helper<Messages::RequestServerControl::TrustCertificate>(*control_client, exception.host, exception.port, exception.fingerprint, exception.errors, exception.error_details);
 
     instance.m_control_client = move(control_client);
+    // NB: Until they arrive, the RequestServer connects to nothing.
+    read_system_certificates_for(instance);
     // NB: The client that is replaced may not have heard yet that its process went away. Its host lookups end with it.
     instance.m_ui_client = nullptr;
 
     auto connection = TRY(connect_new_client(instance, *instance.session(), RequestServer::SiteBinding::Unrestricted));
     instance.m_ui_client = TRY(connection.end.connect<Requests::RequestClient>(connection.client_id));
+    instance.m_ui_client->on_request_ended = [weak_instance] {
+        if (auto instance = weak_instance.strong_ref())
+            the().did_finish_work(*instance);
+    };
 
     return {};
 }
@@ -232,6 +281,7 @@ ErrorOr<RequestServerClientConnection> RequestServerManager::connect_new_client(
         if (uses_site_request_servers() && !instance.site().has_value() && top_level_site.has_value())
             instance.m_fallback_client_sites.set(client_id, *top_level_site);
         instance.m_idle_timer = nullptr;
+        instance.m_retire_once_idle = false;
     }
     return RequestServerClientConnection { .end = move(channel.second), .client_id = client_id };
 }
@@ -247,6 +297,15 @@ ErrorOr<RequestServerClientConnection> RequestServerManager::connect_navigation_
         grants.append({ .top_level_site = sites->top_level_site, .frame_site = sites->frame_site, .may_be_without_cross_site_ancestor = true, .may_be_same_site = true });
     auto connection = TRY(connect_new_client(*instance, session, RequestServer::SiteBinding::Bound, top_level_site, grants));
     instance->m_navigation_clients.set(connection.client_id, { move(top_level_site), performance_owner, frame });
+    return connection;
+}
+
+ErrorOr<RequestServerClientConnection> RequestServerManager::connect_host_permission_client(BrowsingSession& session, Utf16String const& site, Utf16String extension_site)
+{
+    auto instance = TRY(instance_for_site(session, site));
+    Vector<RequestServer::SiteGrant> grants { { .top_level_site = site, .frame_site = move(extension_site), .may_be_without_cross_site_ancestor = false, .may_be_same_site = true } };
+    auto connection = TRY(connect_new_client(*instance, session, RequestServer::SiteBinding::Bound, site, grants));
+    instance->m_host_permission_client_ids.set(connection.client_id);
     return connection;
 }
 
@@ -268,7 +327,9 @@ void RequestServerManager::client_disconnected(RequestServerInstance& instance, 
     instance.m_client_ids.remove(client_id);
     instance.m_fallback_client_sites.remove(client_id);
     instance.m_navigation_clients.remove(client_id);
-    auto retires_without_delay = instance.m_client_ids_retiring_without_delay.remove(client_id);
+    // NB: The process of an extension only disconnects such a client once it has been idle for a while.
+    auto was_for_host_permission = instance.m_host_permission_client_ids.remove(client_id);
+    auto retires_without_delay = instance.m_client_ids_retiring_without_delay.remove(client_id) || was_for_host_permission;
 
     if (!instance.site().has_value() || !instance.m_client_ids.is_empty())
         return;
@@ -278,9 +339,8 @@ void RequestServerManager::client_disconnected(RequestServerInstance& instance, 
     auto idle_timeout = retires_without_delay ? AK::Duration::zero() : Application::request_server_options().idle_site_request_server_timeout;
     auto weak_instance = instance.make_weak_ptr();
     instance.m_idle_timer = Core::Timer::create_single_shot(idle_timeout, [weak_instance] {
-        auto instance = weak_instance.strong_ref();
-        if (instance && instance->m_client_ids.is_empty())
-            the().retire(*instance);
+        if (auto instance = weak_instance.strong_ref())
+            the().retire_once_idle(*instance);
     });
     instance.m_idle_timer->start();
 }
@@ -297,6 +357,8 @@ void RequestServerManager::did_lose_process(RequestServerInstance& instance)
 
     // The process took every client with it; nothing will report their disconnection.
     auto lost_client_ids = move(instance.m_client_ids);
+    instance.m_has_detached_websockets = false;
+    instance.m_retire_once_idle = false;
     instance.m_fallback_client_sites.clear();
     for (auto client_id : lost_client_ids)
         Application::the().did_disconnect_request_server_client(client_id);
@@ -308,9 +370,11 @@ void RequestServerManager::did_lose_process(RequestServerInstance& instance)
     if (instance.m_ui_client)
         Core::deferred_invoke([client = NonnullRefPtr { *instance.m_ui_client }] { client->shutdown(); });
 
-    // A navigation's client is not replaced, so its navigation fails rather than repeat its requests.
+    // A navigation's client is not replaced, so its navigation fails rather than repeat its requests. The process of an
+    // extension asks for another client for a host permission when it next needs one.
     auto lost_navigation_clients = move(instance.m_navigation_clients);
-    auto lost_a_process_client = any_of(lost_client_ids, [&](int client_id) { return !lost_navigation_clients.contains(client_id); });
+    auto lost_host_permission_client_ids = move(instance.m_host_permission_client_ids);
+    auto lost_a_process_client = any_of(lost_client_ids, [&](int client_id) { return !lost_navigation_clients.contains(client_id) && !lost_host_permission_client_ids.contains(client_id); });
 
     if (instance.site().has_value() && !lost_a_process_client) {
         retire(instance);
@@ -361,12 +425,30 @@ void RequestServerManager::retire_session(BrowsingSession& session)
     }
 }
 
+void RequestServerManager::retire_once_idle(RequestServerInstance& instance)
+{
+    if (!instance.site().has_value() || !instance.m_client_ids.is_empty())
+        return;
+    instance.m_retire_once_idle = true;
+    if (instance.is_idle())
+        retire(instance);
+}
+
+void RequestServerManager::did_finish_work(RequestServerInstance& instance)
+{
+    if (!instance.m_retire_once_idle || !instance.is_idle())
+        return;
+    // Retiring the instance drops the connection whose callback may be running.
+    Core::deferred_invoke([weak_instance = instance.make_weak_ptr()] {
+        if (auto instance = weak_instance.strong_ref(); instance && instance->m_retire_once_idle)
+            the().retire_once_idle(*instance);
+    });
+}
+
 void RequestServerManager::retire_idle_instances()
 {
-    for (auto& instance : Vector { m_instances }) {
-        if (instance->site().has_value() && instance->m_client_ids.is_empty())
-            retire(*instance);
-    }
+    for (auto& instance : Vector { m_instances })
+        retire_once_idle(*instance);
 }
 
 static constexpr auto rejected_certificate_lifetime = AK::Duration::from_seconds(30);

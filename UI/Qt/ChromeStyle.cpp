@@ -588,7 +588,8 @@ QMenuBar#LadybirdMenuBar::item {{
     background: transparent;
     border: 1px solid transparent;
     border-radius: 6px;
-    padding: 4px 9px;
+    margin: 3px 0;
+    padding: 3px 9px;
 }}
 
 QMenuBar#LadybirdMenuBar::item:selected {{
@@ -815,14 +816,12 @@ QString bookmarks_bar_style_sheet(QPalette const& palette, int corner_radius)
     auto background = style_sheet_color(chrome_fill(palette));
     auto border = style_sheet_color(chrome_content_separator(palette));
 
-    // NB: The bar is 30 px tall, its 24 px bookmarks two points off its top.
     return qformatted(R"(
 QToolBar#LadybirdBookmarksBar {{
     color: {2};
     background: {4};
     border: 0;
     border-bottom: 1px solid {5};
-    padding: 2px 8px 4px 8px;
     spacing: 2px;
 }}
 

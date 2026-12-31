@@ -565,7 +565,7 @@ Layout::NodeArena& Document::layout_node_arena()
         Layout::RustFFI::document_host_set_paint_preparation_host(m_layout_node_arena->host(), paint_preparation_host_callbacks());
         Layout::RustFFI::FfiStyleRecordHostCallbacks style_record_host_callbacks {
             .context = this,
-            .shell_style_changed = [](void*, void* shell, u64 record, CSS::ComputedValuesFFI::StyleRecordGroups const* payloads, bool derived, bool attach_resources) { as<Layout::NodeWithStyle>(*static_cast<Layout::Node*>(shell)).refresh_style_from_arena(CSS::StyleRecordID { record }, payloads, derived, attach_resources); },
+            .shell_style_changed = [](void*, void* shell, Layout::RustFFI::NodeKind kind, u64 record, CSS::ComputedValuesFFI::StyleRecordGroups const* payloads, bool derived, bool attach_resources) { as<Layout::NodeWithStyle>(*static_cast<Layout::Node*>(shell)).refresh_style_from_arena(kind, CSS::StyleRecordID { record }, payloads, derived, attach_resources); },
             .shell_style_damaged = [](void*, void* shell, u32 damage) { Painting::repaint_after_style_change(*static_cast<Layout::Node*>(shell), CSS::decode_style_invalidation(damage)); },
         };
         Layout::RustFFI::document_host_set_style_record_host_callbacks(m_layout_node_arena->host(), style_record_host_callbacks);
@@ -1582,6 +1582,10 @@ void Document::require_namespace_style_sheet(CSS::NamespaceStyleSheets sheet)
 void Document::record_style_environment_change(StyleEnvironmentChange changes)
 {
     bump_style_environment_version();
+    if (has_flag(changes, StyleEnvironmentChange::ColorScheme)) {
+        if (auto navigable = this->navigable())
+            navigable->invalidate_cached_background_darkness();
+    }
     if (has_flag(changes, StyleEnvironmentChange::MediaFeatures))
         set_needs_media_query_evaluation();
     // NB: An engine created later starts from the environment as it is then.
@@ -2478,6 +2482,10 @@ void RustFFI::web_dom_document_scroll_to_the_beginning(Node* document)
 
 void Document::update_rendering_for_readiness()
 {
+    if (!has_supported_color_schemes() && (!html_element() || !html_element()->has_layout_box())) {
+        if (auto navigable = this->navigable(); navigable && navigable->is_top_level_traversable())
+            navigable->invalidate_cached_background_darkness();
+    }
     set_rendering_pending(*this, RenderingPendingReason::DocumentLoads, readiness() != HTML::DocumentReadyState::Complete);
 
     if (readiness() != HTML::DocumentReadyState::Loading) {
