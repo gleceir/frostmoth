@@ -17,8 +17,10 @@ static constexpr auto CENTRAL_BUBBLE_TEXT = "M10.17 6H5.83M10.17 8.67H5.83M6.2 1
 static constexpr auto CENTRAL_CHECK_CIRCLE = "M10 6.33L7 10L5.67 8.67M14.17 8C14.17 11.41 11.41 14.17 8 14.17C4.59 14.17 1.83 11.41 1.83 8C1.83 4.59 4.59 1.83 8 1.83C11.41 1.83 14.17 4.59 14.17 8Z"sv;
 static constexpr auto CENTRAL_CHEVRON_BOTTOM = "M13.33 6L8.94 10.39C8.42 10.91 7.58 10.91 7.06 10.39L2.67 6"sv;
 static constexpr auto CENTRAL_CHEVRON_DOUBLE_RIGHT = "M9.33 10.67L11.53 8.47C11.79 8.21 11.79 7.79 11.53 7.53L9.33 5.33M4.67 10.67L6.86 8.47C7.12 8.21 7.12 7.79 6.86 7.53L4.67 5.33"sv;
-static constexpr auto CENTRAL_CHEVRON_LEFT = "M10 13.33L5.61 8.94C5.09 8.42 5.09 7.58 5.61 7.06L10 2.67"sv;
-static constexpr auto CENTRAL_CHEVRON_RIGHT = "M6 2.67L10.39 7.06C10.91 7.58 10.91 8.42 10.39 8.94L6 13.33"sv;
+// NB: Central's chevrons round their points, which the fitting to pixels puts across two columns of pixels, where the
+//     point shows dim. Their arms meet at a point instead, so that they are wholly 45 degree lines, which fit cleanly.
+static constexpr auto CENTRAL_CHEVRON_LEFT = "M10 13.33L4.67 8L10 2.67"sv;
+static constexpr auto CENTRAL_CHEVRON_RIGHT = "M6 2.67L11.33 8L6 13.33"sv;
 static constexpr auto CENTRAL_CHEVRON_TOP = "M2.67 10L7.06 5.61C7.58 5.09 8.42 5.09 8.94 5.61L13.33 10"sv;
 static constexpr auto CENTRAL_CROSS_LARGE = "M3.17 3.17L12.83 12.83M12.83 3.17L3.17 12.83"sv;
 static constexpr auto CENTRAL_EXCLAMATION_TRIANGLE = "M8 5.83V8.5M8 10.33V10.33M8.17 10.33C8.17 10.43 8.09 10.5 8 10.5C7.91 10.5 7.83 10.43 7.83 10.33C7.83 10.24 7.91 10.17 8 10.17C8.09 10.17 8.17 10.24 8.17 10.33ZM1.86 10.82L6.85 2.43C7.37 1.56 8.63 1.56 9.15 2.43L14.14 10.82C14.66 11.71 14.02 12.83 12.99 12.83H3.01C1.98 12.83 1.34 11.71 1.86 10.82Z"sv;
