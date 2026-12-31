@@ -127,12 +127,17 @@ static constexpr int HORIZONTAL_TAB_MIN_WIDTH_SMALL = HORIZONTAL_TAB_FAVICON_ONL
 static constexpr int HORIZONTAL_TAB_MIN_WIDTH_MEDIUM = 112;
 static constexpr int HORIZONTAL_TAB_MIN_WIDTH_LARGE = HORIZONTAL_TAB_MAX_WIDTH;
 // A pinned tab's tile shows only its favicon. In the sidebar, the tiles sit in a grid of this many columns.
-static constexpr int PINNED_TAB_COLUMNS = 4;
+// Frostmoth: as in Aside, the open sidebar's pinned tiles stand three across.
+static constexpr int PINNED_TAB_COLUMNS = 3;
 static constexpr int HORIZONTAL_PINNED_TAB_WIDTH = RimeTabStyle::PINNED_SLOT_WIDTH;
 // The line between the sidebar's pinned tiles and its other tabs, with the room around it.
 static constexpr int PINNED_TABS_SEPARATOR_HEIGHT = 15;
 // Rows in the sidebar are 30 px, two points apart.
 static constexpr int VERTICAL_TAB_HEIGHT = 32;
+// Frostmoth: the space between the page panel and the window's edges, where the acrylic shows, and the panel's corners,
+// as in Rime. The side that meets the open sidebar has none.
+static constexpr int PAGE_PANEL_MARGIN = 4;
+static constexpr qreal PAGE_PANEL_CORNER_RADIUS = 8;
 static constexpr qreal VERTICAL_TAB_RADIUS = 6;
 static constexpr qreal COLLAPSED_VERTICAL_TAB_RADIUS = 7;
 static constexpr int VERTICAL_TABS_COLLAPSED_WIDTH = browser_chrome_layout_policy().collapsed_sidebar_width;
@@ -165,7 +170,17 @@ static constexpr int VERTICAL_TAB_BAR_END_ROOM = 3;
 static constexpr int PINNED_TABS_SEPARATOR_ROOM = TAB_CARD_SHAPE_BOTTOM_INSET + PINNED_TABS_SEPARATOR_HEIGHT + TAB_CARD_SHAPE_TOP_INSET;
 static_assert(PINNED_TABS_SEPARATOR_ROOM % 2 == 1);
 // The rows of pinned tiles are as far apart as their columns.
-static constexpr int PINNED_TILE_ROW_PITCH = VERTICAL_TAB_HEIGHT - TAB_CARD_SHAPE_BOTTOM_INSET + (2 * TAB_CARD_SHAPE_HORIZONTAL_INSET);
+// Frostmoth: as in Aside, the tiles are 40 pixels tall, rounder than the rows below them, and 6 pixels apart.
+static constexpr int PINNED_TILE_HEIGHT = 40 + TAB_CARD_SHAPE_TOP_INSET + TAB_CARD_SHAPE_BOTTOM_INSET;
+static constexpr int PINNED_TILE_GAP = 6;
+static constexpr qreal PINNED_TILE_RADIUS = 10;
+static constexpr int PINNED_TILE_ROW_PITCH = PINNED_TILE_HEIGHT - TAB_CARD_SHAPE_TOP_INSET - TAB_CARD_SHAPE_BOTTOM_INSET + PINNED_TILE_GAP;
+
+// The height of a pinned tab, which is a tile in a grid of more than one column, and a row otherwise.
+static int pinned_tab_height(int columns)
+{
+    return columns > 1 ? PINNED_TILE_HEIGHT : VERTICAL_TAB_HEIGHT;
+}
 // With everything in the sidebar, the toolbar's rows and footer keep this far from the sidebar's edges, like its tabs.
 static constexpr int SIDEBAR_CONTENT_INSET = 8;
 // The gap between the address field's row and the sidebar's tabs below it.
@@ -226,6 +241,11 @@ static constexpr int SIDEBAR_TOGGLE_MINIMUM_GAP = 2;
 static constexpr int SIDEBAR_TOGGLE_PAGE_SIDE_MARGIN = 5;
 static constexpr int TAB_CONTENT_HORIZONTAL_INSET = 8;
 static constexpr int VERTICAL_TABS_HOVER_COLLAPSE_POLL_INTERVAL_MS = 250;
+// Frostmoth: the collapsed sidebar takes no room, as in Aside, rather than leaving a column of favicons. It floats out
+// over the page while the pointer is within VERTICAL_TABS_EDGE_ZONE of the window's edge on its side.
+static constexpr int HIDDEN_SIDEBAR_WIDTH = 0;
+static constexpr int VERTICAL_TABS_EDGE_ZONE = 8;
+static constexpr int VERTICAL_TABS_EDGE_POLL_INTERVAL_MS = 50;
 // A tab's close button is a smaller square than its speaker button, and both draw their icons at the same size. The
 // close button takes clicks from the whole height of its tab, in a slot a little wider than its square.
 // Frostmoth: odd, as the close glyph's lines are snapped to the middles of pixels, so its ink spans an odd number of
@@ -540,7 +560,17 @@ static QColor horizontal_tab_hover_surface(QPalette const& palette, qreal hover_
 // NB: The sidebar is lighter than the tab strip, so tabs on it take the same hover fill as the toolbar's buttons.
 static QColor vertical_tab_hover_surface(QPalette const& palette, qreal hover_progress)
 {
+    // Frostmoth: over the acrylic, the sidebar's rows wash with Rime's translucent chips, as in Aside.
+    if (ChromeStyle::window_is_translucent())
+        return tab_hover_surface(RimeTabStyle::chip_color(palette, RimeTabStyle::Chip::HoveredTab), hover_progress);
     return tab_hover_surface(Theme::chrome(palette).hover, hover_progress);
+}
+
+static QColor vertical_tab_selected_surface(QPalette const& palette)
+{
+    if (ChromeStyle::window_is_translucent())
+        return RimeTabStyle::chip_color(palette, RimeTabStyle::Chip::SelectedTab);
+    return Theme::chrome(palette).sidebar_active_tab;
 }
 
 template<OneOf<QRect, QRectF> T>
@@ -626,6 +656,9 @@ private:
             painter.setBrush(colors->background);
             painter.setPen(colors->border.alpha() > 0 ? QPen(colors->border, 1) : QPen(Qt::NoPen));
             painter.drawPath(tab_path);
+            // Frostmoth: under the pointer, it has the rim of the buttons beside the tabs, as in Rime.
+            if ((hovered || isDown()) && ChromeStyle::window_is_translucent())
+                RimeTabStyle::paint_chip_rim(painter, tab_path, Theme::chrome_palette(*this));
         }
 
         auto contents_rect = shape_rect.toAlignedRect().adjusted(VERTICAL_TAB_CONTENT_LEADING_INSET, 0, -TAB_CONTENT_HORIZONTAL_INSET, 0);
@@ -643,6 +676,16 @@ private:
         if (is_horizontal_new_tab_button)
             painter.setOpacity(hovered || isDown() ? RimeTabStyle::NEW_TAB_ICON_HOVERED_OPACITY : RimeTabStyle::NEW_TAB_ICON_OPACITY);
         icon().paint(&painter, icon_rect);
+
+        // Frostmoth: as in Aside, the open sidebar's button is a row labeled like the tabs above it.
+        if (expanded && !is_horizontal_new_tab_button) {
+            auto const& chrome = Theme::chrome(Theme::chrome_palette(*this));
+            QRect label_rect = contents_rect;
+            label_rect.setLeft(icon_rect.right() + 1 + HORIZONTAL_TAB_CONTENT_GAP);
+            painter.setFont(ChromeStyle::chrome_title_font());
+            painter.setPen(hovered ? chrome.text : chrome.muted);
+            painter.drawText(label_rect, Qt::AlignLeft | Qt::AlignVCenter, painter.fontMetrics().elidedText(QStringLiteral("New tab"), Qt::ElideRight, label_rect.width()));
+        }
     }
 
     TabBar& m_tab_bar;
@@ -1387,6 +1430,8 @@ void TabBar::paintEvent(QPaintEvent*)
         if (!is_vertical && selection > 0.0)
             tab_path = horizontal_selected_tab_path(horizontal_body_rect);
         auto vertical_tab_radius = is_collapsed_vertical ? COLLAPSED_VERTICAL_TAB_RADIUS : VERTICAL_TAB_RADIUS;
+        if (is_pinned_tile && !is_collapsed_vertical)
+            vertical_tab_radius = PINNED_TILE_RADIUS + ((VERTICAL_TAB_RADIUS - PINNED_TILE_RADIUS) * region.collapsedness);
         if (is_vertical)
             tab_path.addRoundedRect(shape_rect, vertical_tab_radius, vertical_tab_radius);
 
@@ -1400,18 +1445,27 @@ void TabBar::paintEvent(QPaintEvent*)
         } else if (selection < 1.0 && is_vertical && !is_collapsed_vertical && is_pinned_tile) {
             // The pinned tiles at the top of the sidebar are always filled, so they read as a grid of buttons. The fill
             // fades as they move into the collapsed sidebar's column, where they are not.
-            painter.setBrush(vertical_tab_hover_surface(Theme::chrome_palette(*this), 1.0 - region.collapsedness));
+            auto tile_fill = ChromeStyle::window_is_translucent()
+                ? tab_hover_surface(RimeTabStyle::chip_color(Theme::chrome_palette(*this), RimeTabStyle::Chip::PinnedTile), 1.0 - region.collapsedness)
+                : vertical_tab_hover_surface(Theme::chrome_palette(*this), 1.0 - region.collapsedness);
+            painter.setBrush(tile_fill);
             painter.setPen(Qt::NoPen);
             painter.drawPath(tab_path);
+        }
+        // Frostmoth: as in Rime, a pinned tile has the pinned tray's rim, so it reads as a button.
+        if (selection < 1.0 && is_vertical && !is_collapsed_vertical && is_pinned_tile) {
+            painter.save();
+            painter.setOpacity(1.0 - region.collapsedness);
+            RimeTabStyle::paint_chip_rim(painter, tab_path, Theme::chrome_palette(*this));
+            painter.restore();
         }
         if (selection > 0.0) {
             painter.save();
             painter.setOpacity(selection);
-            if (!is_vertical)
-                RimeTabStyle::paint_selected_tab_lit_line(painter, tab_path, Theme::chrome_palette(*this));
-            painter.fillPath(tab_path, is_vertical ? chrome.sidebar_active_tab : RimeTabStyle::chip_color(Theme::chrome_palette(*this), RimeTabStyle::Chip::SelectedTab));
-            if (!is_vertical)
-                RimeTabStyle::paint_selected_tab_rim(painter, tab_path, Theme::chrome_palette(*this));
+            // Frostmoth: the sidebar's selected tab has the polish of the strip's, as in Rime.
+            RimeTabStyle::paint_selected_tab_lit_line(painter, tab_path, Theme::chrome_palette(*this));
+            painter.fillPath(tab_path, is_vertical ? vertical_tab_selected_surface(Theme::chrome_palette(*this)) : RimeTabStyle::chip_color(Theme::chrome_palette(*this), RimeTabStyle::Chip::SelectedTab));
+            RimeTabStyle::paint_selected_tab_rim(painter, tab_path, Theme::chrome_palette(*this));
             if (Theme::has_increased_contrast())
                 painter.strokePath(is_vertical ? tab_path : tab_path.translated(0, -0.5), QPen(chrome.divider, 1));
             painter.restore();
@@ -1651,7 +1705,9 @@ void TabBar::paintEvent(QPaintEvent*)
         if (m_scroll_offset < max_scroll_offset())
             paint_fade(width() - HORIZONTAL_TAB_STRIP_FADE_WIDTH, true);
     }
-    if (is_vertical && (region.count > 0 || pinned_region_growth > 0)) {
+    // Frostmoth: as in Aside, the open sidebar leaves a gap below its tiles, rather than a line, over the acrylic.
+    auto pinned_tabs_have_separator = is_collapsed_vertical || !pinned_tabs_are_tiles() || !ChromeStyle::window_is_translucent();
+    if (is_vertical && pinned_tabs_have_separator && (region.count > 0 || pinned_region_growth > 0)) {
         auto room_top = VERTICAL_TAB_BAR_END_ROOM + region.height + pinned_region_growth - PINNED_TABS_SEPARATOR_HEIGHT - TAB_CARD_SHAPE_BOTTOM_INSET - (region.scrolls ? m_scroll_offset : 0);
         QRect tabs_rect { vertical_tabs_left(), 0, vertical_bar_width(), VERTICAL_TAB_HEIGHT };
         auto cards_rect = is_collapsed_vertical ? collapsed_vertical_tab_shape_rect(tabs_rect) : tab_card_shape_rect(tabs_rect);
@@ -2915,17 +2971,19 @@ TabBar::PinnedRegion TabBar::pinned_region_for(int pinned_count) const
         // The tiles stretch to fill each row.
         region.columns = PINNED_TAB_COLUMNS;
         region.tile_width = bar_width / region.columns;
+        region.grid_width = bar_width;
         region.row_pitch = PINNED_TILE_ROW_PITCH;
     }
 
     auto rows = (region.count + region.columns - 1) / region.columns;
-    auto grid_height = ((rows - 1) * region.row_pitch) + VERTICAL_TAB_HEIGHT;
+    auto grid_height = ((rows - 1) * region.row_pitch) + pinned_tab_height(region.columns);
     // NB: The sidebar keeps its open layout while it closes, and takes it at once as it opens, so the tiles move
     //     between their grid at the open sidebar's width and the column at the collapsed sidebar's width as it toggles.
     //     A tile that followed the sidebar's width on the way would grow before it shrinks.
     if (pinned_tabs_are_tiles() && m_tab_widget && m_tab_widget->vertical_tabs_are_toggling()) {
         region.collapsedness = m_tab_widget->vertical_tabs_toggle_collapsedness();
         region.tile_width = m_tab_widget->vertical_tabs_toggle_open_tab_width() / region.columns;
+        region.grid_width = m_tab_widget->vertical_tabs_toggle_open_tab_width();
         region.collapsed_row_width = m_tab_widget->vertical_tabs_toggle_collapsed_tab_width();
         region.height = qRound(grid_height + (((region.count * VERTICAL_TAB_HEIGHT) - grid_height) * region.collapsedness)) + PINNED_TABS_SEPARATOR_HEIGHT;
     } else {
@@ -2950,6 +3008,24 @@ QRect TabBar::visual_tab_rect(int index) const
     return vertical_tab_rect(index, pinned_region());
 }
 
+// Frostmoth: the tiles of a row share its width, so a row with fewer tiles than columns, such as the last, stretches its
+// tiles to fill it, as Aside's do. The tiles' cards are PINNED_TILE_GAP apart, and the row's first and last cards line up
+// with the cards of the rows below. A tile's rectangle reaches past its card as far as a row's does.
+static QPair<int, int> pinned_tile_span(int column, int columns_in_row, int grid_width)
+{
+    auto inset = TAB_CARD_SHAPE_HORIZONTAL_INSET;
+    // The cards and the gaps after them, but for the last, fill the cards' width.
+    auto pitch_total = grid_width - (2 * inset) + PINNED_TILE_GAP;
+    auto card_left = inset + ((column * pitch_total) / columns_in_row);
+    auto card_right = inset + (((column + 1) * pitch_total) / columns_in_row) - PINNED_TILE_GAP;
+    return { card_left - inset, (card_right - card_left) + (2 * inset) };
+}
+
+static int pinned_tiles_in_row(int row, int columns, int count)
+{
+    return min(columns, count - (row * columns));
+}
+
 QRect TabBar::vertical_tab_rect(int index, PinnedRegion const& region) const
 {
     // While the pinned tabs stay in place, only the unpinned list scrolls, under them.
@@ -2957,12 +3033,17 @@ QRect TabBar::vertical_tab_rect(int index, PinnedRegion const& region) const
         auto row = index / region.columns;
         auto column = index % region.columns;
         auto scroll_offset = region.scrolls ? m_scroll_offset : 0;
-        QRect tile { vertical_tabs_left() + (column * region.tile_width), VERTICAL_TAB_BAR_END_ROOM + (row * region.row_pitch) - scroll_offset, region.tile_width, VERTICAL_TAB_HEIGHT };
+        QRect tile { vertical_tabs_left() + (column * region.tile_width), VERTICAL_TAB_BAR_END_ROOM + (row * region.row_pitch) - scroll_offset, region.tile_width, pinned_tab_height(region.columns) };
+        if (region.columns > 1) {
+            auto [x, width] = pinned_tile_span(column, pinned_tiles_in_row(row, region.columns, region.count), region.grid_width);
+            tile.setLeft(vertical_tabs_left() + x);
+            tile.setWidth(width);
+        }
         if (region.collapsedness <= 0)
             return tile;
         QRect row_in_column { vertical_tabs_left(), VERTICAL_TAB_BAR_END_ROOM + (index * VERTICAL_TAB_HEIGHT) - scroll_offset, region.collapsed_row_width, VERTICAL_TAB_HEIGHT };
         auto mix = [&](int a, int b) { return qRound(a + ((b - a) * region.collapsedness)); };
-        return { mix(tile.left(), row_in_column.left()), mix(tile.top(), row_in_column.top()), mix(tile.width(), row_in_column.width()), VERTICAL_TAB_HEIGHT };
+        return { mix(tile.left(), row_in_column.left()), mix(tile.top(), row_in_column.top()), mix(tile.width(), row_in_column.width()), mix(tile.height(), row_in_column.height()) };
     }
 
     auto unpinned_index = index - region.count;
@@ -3006,14 +3087,23 @@ int TabBar::tab_index_at(QPoint const& position) const
             return -1;
         }
         auto x = position.x() - vertical_tabs_left();
-        if (x < 0 || x >= region.columns * region.tile_width)
+        if (x < 0 || x >= (region.columns > 1 ? region.grid_width : region.tile_width))
             return -1;
         auto row = pinned_y / region.row_pitch;
-        if (pinned_y - (row * region.row_pitch) >= VERTICAL_TAB_HEIGHT)
+        if (pinned_y - (row * region.row_pitch) >= pinned_tab_height(region.columns))
             return -1;
-        auto column = min(x / region.tile_width, region.columns - 1);
-        auto index = (row * region.columns) + column;
-        return index < region.count ? index : -1;
+        if (row * region.columns >= region.count)
+            return -1;
+        // NB: The tiles' rectangles overlap a little between their cards, so the first tile whose card's half of the
+        //     gap reaches the position is found.
+        auto columns_in_row = region.columns > 1 ? pinned_tiles_in_row(row, region.columns, region.count) : 1;
+        for (int column = 0; column < columns_in_row; ++column) {
+            auto [left, width] = region.columns > 1 ? pinned_tile_span(column, columns_in_row, region.grid_width) : QPair<int, int> { 0, region.tile_width };
+            auto right_edge = column == columns_in_row - 1 ? left + width : left + width - TAB_CARD_SHAPE_HORIZONTAL_INSET + (PINNED_TILE_GAP / 2);
+            if (x < right_edge)
+                return (row * region.columns) + column;
+        }
+        return -1;
     }
 
     auto index = region.count + ((y - region.height + m_scroll_offset) / VERTICAL_TAB_HEIGHT);
@@ -3083,7 +3173,7 @@ void TabBar::ensure_tab_visible(int index)
     auto tab_top = index < region.count
         ? (index / region.columns) * region.row_pitch
         : region.height + ((index - region.count) * VERTICAL_TAB_HEIGHT) - region.fixed_height();
-    auto tab_bottom = tab_top + VERTICAL_TAB_HEIGHT;
+    auto tab_bottom = tab_top + (index < region.count ? pinned_tab_height(region.columns) : VERTICAL_TAB_HEIGHT);
     auto visible_height = height() - (2 * VERTICAL_TAB_BAR_END_ROOM) - region.fixed_height();
 
     if (tab_top < m_scroll_offset)
@@ -3300,9 +3390,10 @@ void TabBar::update_tab_button_geometry()
             did_update_button = true;
         }
 
-        // NB: Every row shows its close button, but for while the sidebar opens or closes, as the titles fade.
+        // NB: No row shows its close button while the sidebar opens or closes, as the titles fade. Frostmoth: as in
+        //     Aside, only the row under the pointer shows its close button.
         auto is_toggling = m_tab_widget && m_tab_widget->vertical_tabs_are_toggling();
-        auto should_be_visible = index != dragged_index && has_room_for_icon && (button != close_button || !is_toggling);
+        auto should_be_visible = index != dragged_index && has_room_for_icon && (button != close_button || (!is_toggling && index == m_hovered_tab_index));
         if (button->isVisible() != should_be_visible) {
             button->setVisible(should_be_visible);
             did_update_button = true;
@@ -3649,6 +3740,21 @@ TabWidget::TabWidget(WebView::IsPrivate is_private, QWidget* parent)
         m_vertical_tabs_hover_expand_progress = value.toReal();
         update_tab_layout();
         update_vertical_tabs_content_overlay();
+    });
+
+    m_vertical_tabs_edge_timer = new QTimer(this);
+    m_vertical_tabs_edge_timer->setInterval(VERTICAL_TABS_EDGE_POLL_INTERVAL_MS);
+    connect(m_vertical_tabs_edge_timer, &QTimer::timeout, this, [this]() {
+        if (!can_expand_vertical_tabs_on_hover() || m_vertical_tabs_hover_expanded || !window()->isActiveWindow()) {
+            update_vertical_tabs_edge_watch();
+            return;
+        }
+        // NB: The page's window takes the pointer's events, so the pointer is found where it is instead.
+        auto position = mapFromGlobal(QCursor::pos());
+        auto edge_distance = vertical_tabs_are_on_right() ? width() - 1 - position.x() : position.x();
+        auto below_toolbar = position.y() >= vertical_tabs_chrome_rect().top() && position.y() < height();
+        if (edge_distance >= 0 && edge_distance < VERTICAL_TABS_EDGE_ZONE && below_toolbar && QApplication::topLevelAt(QCursor::pos()) == window())
+            set_vertical_tabs_hover_expanded(true);
     });
 
     m_vertical_tabs_hover_collapse_timer = new QTimer(this);
@@ -4048,7 +4154,7 @@ void TabWidget::set_vertical_tabs_expanded(bool expanded)
     // switches at once and widens over the page.
     m_vertical_tabs_toggle_from_width = current_vertical_tabs_width();
     m_vertical_tabs_toggle_layout_width = vertical_tabs_layout_width();
-    m_vertical_tabs_toggle_to_width = expanded ? vertical_tabs_expanded_width() : VERTICAL_TABS_COLLAPSED_WIDTH;
+    m_vertical_tabs_toggle_to_width = expanded ? vertical_tabs_expanded_width() : HIDDEN_SIDEBAR_WIDTH;
     set_vertical_tabs_hover_expanded(false);
     if (expanded)
         m_vertical_tabs_expanded = true;
@@ -4506,6 +4612,9 @@ bool TabWidget::eventFilter(QObject* watched, QEvent* event)
         defer_update_vertical_tabs_hover_expanded();
 
     // The window's top margin can change without moving the tab bar within the strip.
+    if (watched == window() && (event->type() == QEvent::WindowActivate || event->type() == QEvent::WindowDeactivate))
+        update_vertical_tabs_edge_watch();
+
     if (event->type() == QEvent::ContentsRectChange && watched == window() && m_new_tab_button)
         place_horizontal_new_tab_button();
 
@@ -4722,7 +4831,8 @@ bool TabWidget::vertical_tabs_effectively_expanded() const
 
 bool TabWidget::can_expand_vertical_tabs_on_hover() const
 {
-    return m_tab_bar_visible && m_vertical_tabs_enabled && m_vertical_tabs_expand_on_hover && !m_vertical_tabs_expanded;
+    // Frostmoth: the hidden sidebar always floats out at the window's edge, as there is no other way to reach it.
+    return m_tab_bar_visible && m_vertical_tabs_enabled && !m_vertical_tabs_expanded && !m_vertical_tabs_toggling;
 }
 
 bool TabWidget::cursor_is_over_vertical_tabs() const
@@ -4762,7 +4872,7 @@ int TabWidget::vertical_tabs_layout_width() const
     // NB: While the sidebar opens or closes, the page keeps its room, and resizes once at the end.
     if (m_vertical_tabs_toggling)
         return m_vertical_tabs_toggle_layout_width;
-    return m_vertical_tabs_expanded ? vertical_tabs_expanded_width() : VERTICAL_TABS_COLLAPSED_WIDTH;
+    return m_vertical_tabs_expanded ? vertical_tabs_expanded_width() : HIDDEN_SIDEBAR_WIDTH;
 }
 
 bool TabWidget::should_show_window_controls_in_tab_toolbar() const
@@ -4883,7 +4993,8 @@ void TabWidget::rebuild_layout()
     clear_layout(*m_vertical_tabs_content_layout);
 
     m_tab_bar->set_vertical_tabs_position(m_vertical_tabs_position);
-    m_tab_bar->set_pinned_tabs_in_rows(m_vertical_tabs_hover_expanded && !m_vertical_tabs_expanded);
+    // Frostmoth: the floating sidebar keeps its pinned tiles, as it grows from nothing rather than from a column.
+    m_tab_bar->set_pinned_tabs_in_rows(false);
     m_tab_bar->set_tab_layout(current_tab_layout());
     if constexpr (!use_native_macos_window_controls()) {
         // The sidebar's window controls match the toolbar's, as one replaces the other when the sidebar toggles.
@@ -4912,7 +5023,8 @@ void TabWidget::rebuild_layout()
         // NB: The page stays in the page column either way, as a page that moves to another parent is shown at a stale
         //     place for a few frames on macOS.
         QWidget* page = m_page_column;
-        if (m_vertical_tabs_expanded) {
+        // Frostmoth: beside the hidden sidebar, too, the toolbar heads the page panel.
+        if (m_vertical_tabs_expanded || ChromeStyle::window_is_translucent()) {
             rebuild_page_column();
         } else {
             m_toolbar_follows_page_column = false;
@@ -5512,6 +5624,18 @@ void TabWidget::paint_vertical_tabs_column()
     auto column_rect = m_vertical_tab_bar_column->rect();
     auto page_edge_x = vertical_tabs_are_on_right() ? column_rect.left() : column_rect.right();
 
+    // Frostmoth: the sidebar that floats out over the page is a card of the chrome's own color, as the page shows
+    //     through the acrylic's place under it. It is inset from the window's edges like the page panel, and rounded.
+    if (m_vertical_tabs_hover_expanded && !m_vertical_tabs_expanded && ChromeStyle::window_is_translucent()) {
+        painter.setRenderHint(QPainter::Antialiasing);
+        auto card = QRectF(column_rect).adjusted(PAGE_PANEL_MARGIN, 0, -PAGE_PANEL_MARGIN, -PAGE_PANEL_MARGIN);
+        QPainterPath path;
+        path.addRoundedRect(card, PAGE_PANEL_CORNER_RADIUS, PAGE_PANEL_CORNER_RADIUS);
+        painter.fillPath(path, chrome.toolbar);
+        RimeTabStyle::paint_chip_rim(painter, path, Theme::chrome_palette(*this));
+        return;
+    }
+
     // Clear the stylesheet border where the open sidebar meets the toolbar.
     auto divider_top = 0;
     if ((m_vertical_tabs_expanded || m_vertical_tabs_toggling) && !toolbar_is_in_sidebar()) {
@@ -5532,7 +5656,10 @@ void TabWidget::update_vertical_tabs_column_margins()
     auto page_side_margin = expanded ? side_margin : 0;
     auto left = vertical_tabs_are_on_right() ? page_side_margin : side_margin;
     auto right = vertical_tabs_are_on_right() ? side_margin : page_side_margin;
-    m_vertical_tab_bar_column_layout->setContentsMargins(left, 0, right, 8);
+    // Frostmoth: beside the page panel, the sidebar's top row is as far from the window's top as the toolbar in the panel,
+    //     so the two line up.
+    auto top = shows_page_panel() && m_vertical_tabs_expanded && m_toolbar_follows_page_column ? PAGE_PANEL_MARGIN : 0;
+    m_vertical_tab_bar_column_layout->setContentsMargins(left, top, right, 8);
     if (m_vertical_tabs_header_spacer && m_vertical_tabs_header_spacer->sizeHint().height() != vertical_tabs_header_spacing()) {
         m_vertical_tabs_header_spacer->changeSize(0, vertical_tabs_header_spacing(), QSizePolicy::Fixed, QSizePolicy::Fixed);
         m_vertical_tab_bar_column_layout->invalidate();
@@ -5570,11 +5697,6 @@ void TabWidget::rebuild_page_column()
     add_page_to_page_column();
 }
 
-// Space between the panel and the window's edges, where the acrylic shows, and the panel's corners, as in Rime. The side
-// that meets the sidebar has none.
-static constexpr int PAGE_PANEL_MARGIN = 4;
-static constexpr qreal PAGE_PANEL_CORNER_RADIUS = 8;
-
 bool TabWidget::shows_page_panel() const
 {
     return ChromeStyle::window_is_translucent() && m_tab_bar_visible && !window()->isFullScreen() && !m_page_column->isHidden();
@@ -5587,15 +5709,19 @@ void TabWidget::update_page_panel()
     QMargins margins;
     if (shows_page_panel()) {
         margins = { PAGE_PANEL_MARGIN, 0, PAGE_PANEL_MARGIN, PAGE_PANEL_MARGIN };
-        if (m_tab_bar->tab_layout() != TabLayout::Horizontal && m_vertical_tabs_expanded) {
+        // Frostmoth: the hidden sidebar takes no room, so the panel keeps its margin on that side too.
+        if (m_tab_bar->tab_layout() != TabLayout::Horizontal)
             margins.setTop(PAGE_PANEL_MARGIN);
+        if (m_tab_bar->tab_layout() != TabLayout::Horizontal && m_vertical_tabs_expanded)
             (vertical_tabs_are_on_right() ? margins.setRight(0) : margins.setLeft(0));
-        } else if (m_tab_bar->tab_layout() != TabLayout::Horizontal) {
-            (vertical_tabs_are_on_right() ? margins.setRight(0) : margins.setLeft(0));
-        }
     }
-    if (m_page_column_layout->contentsMargins() != margins)
+    if (m_page_column_layout->contentsMargins() != margins) {
         m_page_column_layout->setContentsMargins(margins);
+        m_page_column_layout->activate();
+        place_toolbar_over_page_column();
+    }
+    if (m_vertical_tab_bar_column_layout)
+        update_vertical_tabs_column_margins();
 
     auto color = m_page_panel_tab ? m_page_panel_tab->page_color() : QColor {};
     if (!color.isValid())
@@ -5696,9 +5822,10 @@ void TabWidget::place_toolbar_over_page_column()
     // NB: The toolbar lies over the page rather than in a layout, so its stand-in keeps the window wide enough for it.
     m_toolbar_placeholder->setMinimumWidth(m_toolbar->minimumSizeHint().width());
 
-    auto position = m_page_column->mapTo(this, QPoint());
+    // Frostmoth: the toolbar lies over its stand-in, which the page panel's margins inset from the page column's edges.
+    auto position = m_page_column->mapTo(this, m_toolbar_placeholder->pos());
     // NB: While the sidebar toggles, the page reaches past the window's edge, but the toolbar stays within the window.
-    auto toolbar_width = min(m_page_column->width(), width() - position.x());
+    auto toolbar_width = min(m_toolbar_placeholder->width(), width() - position.x());
     m_toolbar->setGeometry(position.x(), position.y(), toolbar_width, m_toolbar_placeholder->height());
     m_toolbar->stackUnder(m_vertical_tab_bar_column);
 
@@ -5740,9 +5867,9 @@ int TabWidget::current_vertical_tabs_width() const
     if (m_vertical_tabs_toggling)
         return m_vertical_tabs_toggle_from_width + qRound((m_vertical_tabs_toggle_to_width - m_vertical_tabs_toggle_from_width) * m_vertical_tabs_toggle_progress);
     if (m_vertical_tabs_hover_expanded)
-        return VERTICAL_TABS_COLLAPSED_WIDTH + qRound((vertical_tabs_expanded_width() - VERTICAL_TABS_COLLAPSED_WIDTH) * m_vertical_tabs_hover_expand_progress);
+        return HIDDEN_SIDEBAR_WIDTH + qRound((vertical_tabs_expanded_width() - HIDDEN_SIDEBAR_WIDTH) * m_vertical_tabs_hover_expand_progress);
 
-    return vertical_tabs_effectively_expanded() ? vertical_tabs_expanded_width() : VERTICAL_TABS_COLLAPSED_WIDTH;
+    return vertical_tabs_effectively_expanded() ? vertical_tabs_expanded_width() : HIDDEN_SIDEBAR_WIDTH;
 }
 
 void TabWidget::apply_vertical_tabs_expanded_width(int width)
@@ -5817,7 +5944,8 @@ void TabWidget::update_vertical_tabs_content_separator()
     // NB: With the toolbar in the sidebar, the page runs up to the window's top, so there is no toolbar above it to
     //     separate it from.
     auto has_page_bookmarks_bar = !m_bookmarks_bar->isHidden();
-    auto show_content_separator = m_tab_bar_visible && m_tab_bar->tab_layout() != TabLayout::Horizontal && !has_page_bookmarks_bar && !toolbar_is_in_sidebar();
+    // Frostmoth: the page panel draws its own line under the toolbar.
+    auto show_content_separator = m_tab_bar_visible && m_tab_bar->tab_layout() != TabLayout::Horizontal && !has_page_bookmarks_bar && !toolbar_is_in_sidebar() && !shows_page_panel();
     m_vertical_tabs_content_separator->setVisible(show_content_separator);
     if (!show_content_separator)
         return;
@@ -5831,7 +5959,8 @@ void TabWidget::update_vertical_tabs_content_separator()
 
 void TabWidget::update_vertical_tabs_hover_layout()
 {
-    m_tab_bar->set_pinned_tabs_in_rows(m_vertical_tabs_hover_expanded && !m_vertical_tabs_expanded);
+    // Frostmoth: the floating sidebar keeps its pinned tiles, as it grows from nothing rather than from a column.
+    m_tab_bar->set_pinned_tabs_in_rows(false);
     m_tab_bar->set_tab_layout(current_tab_layout());
 
     m_tab_bar->set_vertical_tabs_position(m_vertical_tabs_position);
@@ -5848,6 +5977,9 @@ QRect TabWidget::vertical_tabs_chrome_rect() const
 {
     // NB: The open sidebar runs the full height of the window, and the collapsed one starts below the toolbar.
     auto chrome_height = m_vertical_tabs_expanded ? 0 : m_toolbar->height();
+    // Frostmoth: the toolbar heads the page panel, below its margin.
+    if (!m_vertical_tabs_expanded && m_toolbar_follows_page_column)
+        chrome_height = m_toolbar->geometry().bottom() + 1;
     auto chrome_width = current_vertical_tabs_width();
     return {
         vertical_tabs_are_on_right() ? max(0, width() - chrome_width) : 0,
@@ -5896,6 +6028,7 @@ void TabWidget::update_tab_layout()
 
     update_vertical_tabs_resize_handle();
     update_vertical_tabs_content_separator();
+    update_vertical_tabs_edge_watch();
 
     // Everything on the strip but the tab bar: its margins, the window controls, and the new tab button with its gap.
     auto margins = m_tab_bar_row_layout->contentsMargins();
@@ -6064,6 +6197,8 @@ void TabWidget::set_vertical_tabs_hover_expanded(bool expanded)
 
     update_vertical_tabs_hover_layout();
     update_vertical_tabs_content_overlay();
+    update_vertical_tabs_edge_watch();
+    m_vertical_tab_bar_column->update();
 
     if (m_vertical_tabs_hover_expanded && duration > 0) {
         m_vertical_tabs_hover_expand_animation->setDuration(duration);
@@ -6093,6 +6228,18 @@ void TabWidget::defer_update_vertical_tabs_hover_expanded()
     QTimer::singleShot(0, this, [this]() {
         update_vertical_tabs_hover_expanded();
     });
+}
+
+// Frostmoth: the edge is watched only while the hidden sidebar could float out, and the window is in use.
+void TabWidget::update_vertical_tabs_edge_watch()
+{
+    if (!m_vertical_tabs_edge_timer)
+        return;
+    auto should_watch = m_tab_bar->tab_layout() != TabLayout::Horizontal && can_expand_vertical_tabs_on_hover() && !m_vertical_tabs_hover_expanded && window()->isActiveWindow();
+    if (should_watch && !m_vertical_tabs_edge_timer->isActive())
+        m_vertical_tabs_edge_timer->start();
+    else if (!should_watch && m_vertical_tabs_edge_timer->isActive())
+        m_vertical_tabs_edge_timer->stop();
 }
 
 void TabWidget::update_vertical_tabs_hover_expanded()

@@ -54,7 +54,9 @@ TEST_CASE(selected_horizontal_tab_is_a_pill)
     EXPECT_EQ(image.pixelColor(center, bar.height() - 1).alpha(), 0);
 }
 
-TEST_CASE(selected_sidebar_tabs_have_a_flat_fill)
+// Frostmoth: the sidebar's selected tab has the polish of the strip's, as in Rime: a rim inside its edge and a lit line
+// below it, around a flat fill.
+TEST_CASE(selected_sidebar_tabs_have_a_flat_fill_with_rimes_polish)
 {
     static constexpr auto card_top = 3;
     static constexpr auto card_bottom = 33;
@@ -77,14 +79,9 @@ TEST_CASE(selected_sidebar_tabs_have_a_flat_fill)
         auto surface = Ladybird::Theme::chrome(bar).sidebar_active_tab;
         EXPECT_EQ(image.pixelColor(center, 6), surface);
         EXPECT_EQ(image.pixelColor(center, card_bottom - 2), surface);
-        if (Ladybird::Theme::has_increased_contrast()) {
-            EXPECT_NE(image.pixelColor(center, card_top), surface);
-            EXPECT(image.pixelColor(center, card_bottom).alpha() > 0);
-            EXPECT_NE(image.pixelColor(center, card_bottom), surface);
-        } else {
-            EXPECT_EQ(image.pixelColor(center, card_top), surface);
-            EXPECT_EQ(image.pixelColor(center, card_bottom).alpha(), 0);
-        }
+        EXPECT_NE(image.pixelColor(center, card_top), surface);
+        EXPECT(image.pixelColor(center, card_bottom).alpha() > 0);
+        EXPECT_NE(image.pixelColor(center, card_bottom), surface);
     }
 }
 

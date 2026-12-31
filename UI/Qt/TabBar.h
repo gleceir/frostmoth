@@ -213,6 +213,8 @@ private:
         int count { 0 };
         int columns { 1 };
         int tile_width { 0 };
+        // Frostmoth: the width the tiles' rows share.
+        int grid_width { 0 };
         int row_pitch { 0 };
         int height { 0 };
         // While the sidebar opens or closes, the tiles move between their grid in the open sidebar, at 0, and the
@@ -554,6 +556,9 @@ private:
     QWidget* m_vertical_tabs_content { nullptr };
     QTimer* m_vertical_tabs_hover_expand_timer { nullptr };
     QTimer* m_vertical_tabs_hover_collapse_timer { nullptr };
+    // Frostmoth: watches for the pointer at the window's edge, where the hidden sidebar floats out.
+    QTimer* m_vertical_tabs_edge_timer { nullptr };
+    void update_vertical_tabs_edge_watch();
     QVariantAnimation* m_vertical_tabs_hover_expand_animation { nullptr };
     QBoxLayout* m_main_layout { nullptr };
     QBoxLayout* m_tab_bar_row_layout { nullptr };

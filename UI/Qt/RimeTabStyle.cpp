@@ -37,6 +37,7 @@ QColor chip_color(QPalette const& palette, Chip chip)
     auto alpha = [&] {
         switch (chip) {
         case Chip::PinnedTray:
+        case Chip::PinnedTile:
             return dark ? 0x14 : 0x59;
         case Chip::PinnedTabHovered:
         case Chip::HoveredTab:
@@ -92,6 +93,15 @@ void paint_selected_tab_rim(QPainter& painter, QPainterPath const& pill, QPalett
     // A little more along the top edge.
     auto bounds = pill.boundingRect();
     painter.fillRect(QRectF(bounds.left(), bounds.top(), bounds.width(), 1), with_alpha(base, 0x04));
+    painter.restore();
+}
+
+void paint_chip_rim(QPainter& painter, QPainterPath const& chip, QPalette const& palette)
+{
+    painter.save();
+    // A stroke centered on the edge, whose outer half is clipped away.
+    painter.setClipPath(chip, Qt::IntersectClip);
+    painter.strokePath(chip, QPen(with_alpha(polish_base(palette), 0x0C), 2));
     painter.restore();
 }
 

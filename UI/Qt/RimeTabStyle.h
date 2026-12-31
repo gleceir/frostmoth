@@ -47,6 +47,7 @@ constexpr qreal CONTROL_PRESSED_ALPHA = 0x24 / 255.0;
 // The washes of white that tabs and the pinned tray are drawn in over the row.
 enum class Chip {
     PinnedTray,
+    PinnedTile,
     PinnedTabHovered,
     HoveredTab,
     SelectedTab,
@@ -65,5 +66,9 @@ void paint_selected_tab_rim(QPainter&, QPainterPath const& pill, QPalette const&
 
 // The tray behind the pinned tabs, with its own rim and lit line.
 void paint_pinned_tray(QPainter&, QRectF const& tray, QPalette const&);
+
+// The rim of a chip that reads as a button, such as a pinned tile in the sidebar: one pixel wide inside its edge, as the
+// pinned tray's is.
+void paint_chip_rim(QPainter&, QPainterPath const& chip, QPalette const&);
 
 }

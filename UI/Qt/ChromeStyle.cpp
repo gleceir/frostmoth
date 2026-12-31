@@ -7,6 +7,7 @@
 #include <AK/Platform.h>
 #include <AK/TypeCasts.h>
 #include <AK/kmalloc.h>
+#include <UI/Qt/WindowControlButton.h>
 #include <UI/Qt/ChromeLayout.h>
 #include <UI/Qt/ChromeStyle.h>
 #include <UI/Qt/StringUtils.h>
@@ -414,6 +415,15 @@ QWidget#LadybirdMenuZoomRow QPushButton#LadybirdMenuZoomLevel {{
         + text_button_style_sheet("QPushButton#LadybirdMenuZoomLevel", panel.text);
 }
 
+// Frostmoth: in a translucent window, the close button sits in the rounded top corner of the window or of the page panel,
+// both as round as PAGE_PANEL_CORNER_RADIUS, so its fill rounds that corner too.
+static QString close_window_button_corner_style_sheet(QString const& selector)
+{
+    if (!window_is_translucent() || window_controls_on_left())
+        return {};
+    return selector + QStringLiteral(" { border-top-right-radius: 8px; }\n");
+}
+
 QString toolbar_container_style_sheet(QPalette const& palette)
 {
     auto background_color = chrome_fill(palette);
@@ -548,7 +558,8 @@ QWidget#LadybirdNavigationToolbar QToolButton#LadybirdCloseWindowButton[pressedO
 }}
 )",
         background, surface_hover, surface_pressed, separator, text, disabled_text, close_hover, close_text,
-        window_controls_separator);
+        window_controls_separator)
+        + close_window_button_corner_style_sheet(QStringLiteral("QWidget#LadybirdNavigationToolbar QToolButton#LadybirdCloseWindowButton"));
 }
 
 QString menu_bar_style_sheet(QPalette const& palette)
@@ -1197,7 +1208,8 @@ QString tab_widget_style_sheet(QPalette const& palette)
     auto text = style_sheet_color(chrome_button_text(palette));
     auto close_hover = style_sheet_color(chrome_destructive_hover());
     auto close_text = style_sheet_color(chrome_destructive_text());
-    auto sidebar_separator = style_sheet_color(chrome_content_separator(palette));
+    // Frostmoth: in a translucent window, the acrylic between the sidebar and the page panel stands in for the line.
+    auto sidebar_separator = style_sheet_color(window_is_translucent() ? QColor(Qt::transparent) : chrome_content_separator(palette));
     // The sidebar's edge shows up clearly while it can be dragged, to show that the sidebar can be resized.
     auto sidebar_separator_hover = style_sheet_color(mix(tab_strip_background, chrome_text(palette), dark ? 0.30 : 0.28));
 
@@ -1337,7 +1349,8 @@ QWidget#LadybirdVerticalTabBar[verticalTabsPosition="right"] {{
         ,
         // Frostmoth: in a translucent window, the strip and the sidebar leave the acrylic to show through.
         window_is_translucent() ? QStringLiteral("transparent") : background, hover, pressed, control_border, text, close_hover, close_text, sidebar_separator, sidebar_separator_hover,
-        style_sheet_color(chrome_fill(palette)));
+        style_sheet_color(chrome_fill(palette)))
+        + close_window_button_corner_style_sheet(QStringLiteral("QToolButton#LadybirdCloseWindowButton"));
 }
 
 QString autocomplete_popup_style_sheet(QPalette const& palette)

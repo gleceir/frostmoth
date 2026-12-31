@@ -14,7 +14,8 @@ let TAB_SETTINGS = {};
 const updateVerticalTabsDependentSettings = () => {
     const verticalTabsEnabled = !!TAB_SETTINGS.verticalTabsEnabled && !tabLayoutGroup.classList.contains("hidden");
     horizontalTabMinWidthPreset.parentElement.classList.toggle("hidden", verticalTabsEnabled);
-    verticalTabsExpandOnHover.parentElement.classList.toggle("hidden", !verticalTabsEnabled);
+    // Frostmoth: the hidden sidebar always floats out at the window's edge, so there is nothing to choose.
+    verticalTabsExpandOnHover.parentElement.classList.add("hidden");
     showSidebarButtonGroup.classList.toggle("hidden", !verticalTabsEnabled);
     // With everything in the sidebar, the sidebar is always on the left.
     verticalTabsPosition.parentElement.classList.toggle(
