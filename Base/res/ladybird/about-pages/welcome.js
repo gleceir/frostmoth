@@ -92,8 +92,8 @@ function renderSearchEngines() {
 }
 
 function tabLayout() {
-    if (!settings.tabs.verticalTabsEnabled) return "horizontal";
-    return settings.tabs.everythingInSidebar ? "sidebar" : "vertical";
+    // Frostmoth: a profile that chose everything in the sidebar has tabs on the side.
+    return settings.tabs.verticalTabsEnabled ? "vertical" : "horizontal";
 }
 
 function updateTabLayout() {

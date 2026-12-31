@@ -17,15 +17,9 @@ const updateVerticalTabsDependentSettings = () => {
     // Frostmoth: the hidden sidebar always floats out at the window's edge, so there is nothing to choose.
     verticalTabsExpandOnHover.parentElement.classList.add("hidden");
     showSidebarButtonGroup.classList.toggle("hidden", !verticalTabsEnabled);
-    // With everything in the sidebar, the sidebar is always on the left.
-    verticalTabsPosition.parentElement.classList.toggle(
-        "hidden",
-        !verticalTabsEnabled || !!TAB_SETTINGS.everythingInSidebar
-    );
-    showBookmarksBar.parentElement.classList.toggle(
-        "hidden",
-        verticalTabsEnabled && !!TAB_SETTINGS.everythingInSidebar
-    );
+    // Frostmoth: there is no layout with everything in the sidebar.
+    verticalTabsPosition.parentElement.classList.toggle("hidden", !verticalTabsEnabled);
+    showBookmarksBar.parentElement.classList.remove("hidden");
 };
 
 const loadFeatures = features => {
@@ -35,8 +29,8 @@ const loadFeatures = features => {
 };
 
 const tabLayout = () => {
-    if (!TAB_SETTINGS.verticalTabsEnabled) return "horizontal";
-    return TAB_SETTINGS.everythingInSidebar ? "sidebar" : "vertical";
+    // Frostmoth: a profile that chose everything in the sidebar has tabs on the side.
+    return TAB_SETTINGS.verticalTabsEnabled ? "vertical" : "horizontal";
 };
 
 const loadSettings = settings => {

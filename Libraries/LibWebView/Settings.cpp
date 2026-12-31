@@ -162,7 +162,8 @@ void Settings::take_values(FFI::SettingsValues const& values, FFI::SettingsChang
         .vertical_tabs_expanded = values.tabs.vertical_tabs_expanded,
         .vertical_tabs_expand_on_hover = values.tabs.vertical_tabs_expand_on_hover,
         .vertical_tabs_position = static_cast<VerticalTabsPosition>(values.tabs.vertical_tabs_position),
-        .everything_in_sidebar = values.tabs.everything_in_sidebar,
+        // Frostmoth: there is no layout with everything in the sidebar, so a profile that chose it has tabs on the side.
+        .everything_in_sidebar = false,
         .vertical_tabs_expanded_width = dragged_width(values.tabs.vertical_tabs_expanded_width),
         .extension_side_panel_width = dragged_width(values.tabs.extension_side_panel_width),
         .discard_hidden_tabs_after_minutes = values.tabs.discard_hidden_tabs_after_minutes,
