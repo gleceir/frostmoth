@@ -4272,8 +4272,11 @@ void TabWidget::float_sidebar_buttons_while_toggling()
     if (m_floating_window_controls)
         m_floating_window_controls->setVisible(controls_float);
 
-    auto toolbar_height = WindowToolbar::toolbar_height(should_show_window_controls_in_tab_toolbar());
-    auto center_y = [&](QWidget const& image) { return (toolbar_height - image.height()) / 2; };
+    // Frostmoth: beside the page panel, the toolbar and the sidebar's top row sit the panel's margin below the window's
+    //     top, so the pictures do too, rather than rising by that much while the sidebar toggles.
+    auto row_top = shows_page_panel() ? PAGE_PANEL_MARGIN : 0;
+    auto toolbar_height = WindowToolbar::toolbar_height(should_show_window_controls_in_tab_toolbar()) + row_top;
+    auto center_y = [&](QWidget const& image) { return row_top + ((toolbar_height - row_top - image.height()) / 2); };
 
     if (vertical_tabs_are_on_right()) {
         // The tab buttons and any window controls stay anchored to the window's right edge.
