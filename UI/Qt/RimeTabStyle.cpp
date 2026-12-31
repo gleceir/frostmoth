@@ -34,16 +34,17 @@ static QColor polish_base(QPalette const& palette)
 QColor chip_color(QPalette const& palette, Chip chip)
 {
     auto dark = row_is_dark(palette);
+    // Frostmoth: on a dark row, the chips are fainter than Rime's, so the selected tab's light title stays clear on it.
     auto alpha = [&] {
         switch (chip) {
         case Chip::PinnedTray:
         case Chip::PinnedTile:
-            return dark ? 0x14 : 0x59;
+            return dark ? 0x0E : 0x59;
         case Chip::PinnedTabHovered:
         case Chip::HoveredTab:
-            return dark ? 0x1F : 0x80;
+            return dark ? 0x16 : 0x80;
         case Chip::SelectedTab:
-            return dark ? 0x33 : 0xE0;
+            return dark ? 0x22 : 0xE0;
         }
         VERIFY_NOT_REACHED();
     }();
