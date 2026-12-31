@@ -671,6 +671,9 @@ QString location_edit_style_sheet(QPalette const& palette)
         icon_pressed = wash(0x24);
     }
     auto focus = style_sheet_color(focus_color);
+    // The focused field shows the panel it lies in, which takes the page's color.
+    if (window_is_translucent())
+        focus = style_sheet_color(Qt::transparent);
     auto border = style_sheet_color(Qt::transparent);
     auto hover_border = style_sheet_color(Qt::transparent);
     (void)hover_color;

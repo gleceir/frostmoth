@@ -804,6 +804,17 @@ public:
 
     void set_suggestions_area(QWidget& suggestions_area) { m_suggestions_area = &suggestions_area; }
 
+    // Frostmoth: the grown field takes the page panel's color, as Rime's does.
+    void set_panel_color(QColor color)
+    {
+        if (color.isValid())
+            color.setAlpha(255);
+        if (m_panel_color == color)
+            return;
+        m_panel_color = color;
+        update();
+    }
+
     void round_corners()
     {
 #if defined(AK_OS_MACOS)
@@ -842,7 +853,7 @@ private:
 #else
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setPen(Qt::NoPen);
-        painter.setBrush(chrome.field_focused);
+        painter.setBrush(m_panel_color.isValid() ? m_panel_color : chrome.field_focused);
         auto radius = static_cast<qreal>(ChromeStyle::LOCATION_EDIT_CORNER_RADIUS);
         painter.drawRoundedRect(QRectF(rect()), radius, radius);
 #endif
@@ -851,6 +862,7 @@ private:
     }
 
     bool m_expanded { false };
+    QColor m_panel_color;
     QPointer<QWidget> m_shadow;
     QPointer<QWidget> m_suggestions_area;
 #if defined(USE_DIRECTX)
@@ -1657,8 +1669,13 @@ void WindowToolbar::host_field_in_panel()
         widget->installEventFilter(this);
 }
 
-void WindowToolbar::set_panel_tone(Theme::PanelTone tone)
+void WindowToolbar::set_panel_tone(Theme::PanelTone tone, QColor const& panel_color)
 {
+    m_panel_color = panel_color;
+    if (m_field_panel)
+        m_field_panel->set_panel_color(panel_color);
+    if (m_panel_tone == tone)
+        return;
     m_panel_tone = tone;
     Theme::set_panel_tone(*this, tone);
     if (m_field_panel)
@@ -1669,6 +1686,7 @@ void WindowToolbar::create_field_panel()
 {
     m_field_panel = new FieldPanel(*window());
     Theme::set_panel_tone(*m_field_panel, m_panel_tone);
+    m_field_panel->set_panel_color(m_panel_color);
     m_field_panel->setStyleSheet(styleSheet());
     m_field_panel->installEventFilter(this);
     auto* panel_layout = new QVBoxLayout(m_field_panel);

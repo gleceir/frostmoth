@@ -87,8 +87,9 @@ public:
     void update_window_control_icons();
     void set_vertical_tabs_enabled(bool);
     void set_bookmarks_bar_below(bool);
-    // Frostmoth: the toolbar's tone, which the address field's panel takes as well, since it lies in the window.
-    void set_panel_tone(Theme::PanelTone);
+    // Frostmoth: the toolbar's tone and the page panel's color, which the address field's panel takes as well, since it
+    // lies in the window. An invalid color leaves the focused field the theme's own.
+    void set_panel_tone(Theme::PanelTone, QColor const& panel_color = {});
 
     ToolbarArrangement arrangement() const { return m_arrangement; }
     // The sidebar's own margin plus the given inset keeps the toolbar's contents clear of the sidebar's edges.
@@ -185,6 +186,7 @@ private:
     // The field's container floats in this panel over the field's slot, and grows while it lists suggestions.
     QPointer<FieldPanel> m_field_panel;
     Theme::PanelTone m_panel_tone { Theme::PanelTone::None };
+    QColor m_panel_color;
     QWidget* m_field_slot { nullptr };
     QWidget* m_suggestions_area { nullptr };
     bool m_window_controls_visible { false };

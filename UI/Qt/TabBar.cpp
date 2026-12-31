@@ -5606,7 +5606,7 @@ void TabWidget::update_page_panel()
     auto tone = Theme::PanelTone::None;
     if (shows_page_panel() && m_toolbar_follows_page_column)
         tone = color.lightnessF() < 0.5 ? Theme::PanelTone::Dark : Theme::PanelTone::Light;
-    m_toolbar->set_panel_tone(tone);
+    m_toolbar->set_panel_tone(tone, tone == Theme::PanelTone::None || color.alpha() == 0 ? QColor {} : color);
 #ifdef LADYBIRD_QT_USE_WIN32_PAGE_WINDOW
     m_page_host->set_page_window_corner_radius(shows_page_panel() ? PAGE_PANEL_CORNER_RADIUS : 0);
 #endif
