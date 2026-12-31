@@ -51,6 +51,20 @@ def git_revision(source):
         return "unknown", "unknown"
 
 
+# Frostmoth: the Ladybird release that the build is based on, which is the newest release tag in its history, such as
+# 2026.53.0. The about:version page compares it with Ladybird's newest release to tell when to merge and rebuild.
+def ladybird_release(source):
+    try:
+        tag = subprocess.check_output(
+            ["git", "-C", str(source), "describe", "--tags", "--abbrev=0", "--match", "[0-9][0-9][0-9][0-9].*"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+    return tag if re.fullmatch(r"[0-9]+(\.[0-9]+)*", tag) else "unknown"
+
+
 def compiler_flags(command):
     # Never copy include/output paths, response files, arbitrary string defines,
     # or plugin arguments. Keep code-generation flags and numeric build defines.
@@ -97,6 +111,7 @@ def build_options(cache):
 
 def generate(source, build, compiler):
     revision, state = git_revision(source)
+    release = ladybird_release(source)
     options = build_options((build / "CMakeCache.txt").read_text())
     commands_path = build / "compile_commands.json"
     commands = json.loads(commands_path.read_text()) if commands_path.exists() else []
@@ -114,6 +129,7 @@ def generate(source, build, compiler):
 namespace WebView {{
 
 constexpr inline auto LADYBIRD_COMMIT = {json.dumps(revision)}sv;
+constexpr inline auto LADYBIRD_RELEASE = {json.dumps(release)}sv;
 
 inline void append_build_information_for_process(StringBuilder& builder, ProcessType type)
 {{

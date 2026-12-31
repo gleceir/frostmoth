@@ -86,6 +86,36 @@
                 overflow-wrap: anywhere;
             }
 
+            /* Frostmoth: whether Ladybird has a newer release for Windows, to merge and rebuild from. */
+            .updates {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                margin-top: 14px;
+                padding-top: 12px;
+                border-top: 1px solid var(--separator);
+                font-size: 13px;
+                line-height: 1.4;
+            }
+
+            .updates button {
+                flex: none;
+            }
+
+            #update-status {
+                color: var(--muted);
+            }
+
+            #update-status.available {
+                color: inherit;
+                font-weight: 600;
+            }
+
+            #update-status a {
+                color: var(--link);
+                font-weight: normal;
+            }
+
             .links {
                 display: flex;
                 gap: 16px;
@@ -141,6 +171,8 @@
                     <dd id="browser-commit"></dd>
                     <dt>Platform</dt>
                     <dd id="platform"></dd>
+                    <dt>Ladybird</dt>
+                    <dd id="ladybird-release"></dd>
                 </dl>
                 <button class="copy secondary-button" id="copy" type="button">
                     <svg
@@ -156,6 +188,10 @@
                     Copy
                 </button>
             </div>
+            <div class="updates">
+                <button class="secondary-button" id="check-for-updates" type="button">Check for Ladybird updates</button>
+                <span id="update-status" aria-live="polite"></span>
+            </div>
             <div class="links">
                 <a href="https://ladybird.org/privacy/" target="_blank">Privacy Policy</a>
                 <a href="https://ladybird.org/trademark/" target="_blank">Trademark Policy</a>
@@ -164,7 +200,79 @@
         </div>
         <script type="module">
             const copyButton = document.querySelector("#copy");
+            const checkForUpdatesButton = document.querySelector("#check-for-updates");
+            const updateStatus = document.querySelector("#update-status");
             let detailsText = "";
+            let ladybirdRelease = "unknown";
+
+            // Frostmoth: Ladybird lists its releases, with the platforms each one has a download for, in this feed.
+            // Nothing is sent but the request for it, and only when the button is pressed.
+            const RELEASES_FEED_URL = "https://download.ladybird.org/releases.json";
+
+            function parseVersion(version) {
+                return /^[0-9]+(\.[0-9]+)*$/.test(version) ? version.split(".").map(Number) : null;
+            }
+
+            function compareVersions(a, b) {
+                for (let i = 0; i < Math.max(a.length, b.length); ++i) {
+                    const difference = (a[i] ?? 0) - (b[i] ?? 0);
+                    if (difference !== 0) return difference;
+                }
+                return 0;
+            }
+
+            function showUpdateStatus(text, { available = false, releaseNotes = null } = {}) {
+                updateStatus.classList.toggle("available", available);
+                updateStatus.textContent = text;
+                if (releaseNotes) {
+                    const link = document.createElement("a");
+                    link.href = releaseNotes;
+                    link.target = "_blank";
+                    link.textContent = "Release notes";
+                    updateStatus.append(" ", link);
+                }
+            }
+
+            async function checkForUpdates() {
+                checkForUpdatesButton.disabled = true;
+                showUpdateStatus("Checking…");
+                try {
+                    const response = await fetch(RELEASES_FEED_URL, { cache: "no-store", credentials: "omit" });
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const feed = await response.json();
+
+                    // The newest release that has a download for Windows.
+                    let newest = null;
+                    for (const release of feed.releases ?? []) {
+                        const version = parseVersion(release.version ?? "");
+                        const hasWindows = (release.downloads ?? []).some(download => download.platform === "Windows");
+                        if (version && hasWindows && (!newest || compareVersions(version, newest.version) > 0))
+                            newest = { version, name: release.version, releaseNotes: release.release_notes ?? null };
+                    }
+
+                    const current = parseVersion(ladybirdRelease);
+                    if (!newest) {
+                        showUpdateStatus("Ladybird has no release for Windows yet.");
+                    } else if (!current) {
+                        showUpdateStatus(`Ladybird ${newest.name} is the newest release for Windows.`, {
+                            releaseNotes: newest.releaseNotes,
+                        });
+                    } else if (compareVersions(newest.version, current) > 0) {
+                        showUpdateStatus(`Ladybird ${newest.name} is out for Windows. Merge it and rebuild.`, {
+                            available: true,
+                            releaseNotes: newest.releaseNotes,
+                        });
+                    } else {
+                        showUpdateStatus(`Up to date: ${ladybirdRelease} is Ladybird's newest release for Windows.`);
+                    }
+                } catch (error) {
+                    showUpdateStatus("Couldn't reach Ladybird's release list. Try again later.");
+                } finally {
+                    checkForUpdatesButton.disabled = false;
+                }
+            }
+
+            checkForUpdatesButton.addEventListener("click", checkForUpdates);
 
             function renderVersionInfo(versionInfo) {
                 document.title = `About ${versionInfo.productName}`;
@@ -174,10 +282,14 @@
                 document.querySelector("#browser-version").innerText = versionInfo.browserVersion;
                 document.querySelector("#browser-commit").innerText = `from ${versionInfo.browserCommit.slice(0, 10)}`;
                 document.querySelector("#platform").innerText = `${versionInfo.platformName}, ${versionInfo.arch}`;
+                ladybirdRelease = versionInfo.ladybirdRelease ?? "unknown";
+                document.querySelector("#ladybird-release").innerText =
+                    ladybirdRelease === "unknown" ? "Unknown release" : `Based on ${ladybirdRelease}`;
 
                 // What is copied includes the details a bug report needs beyond what the page shows.
                 detailsText = [
                     `${versionInfo.productName} ${versionInfo.browserVersion} (${versionInfo.browserCommit})`,
+                    `Based on Ladybird: ${ladybirdRelease}`,
                     `Platform: ${versionInfo.platformName}, ${versionInfo.arch}`,
                     `User agent: ${navigator.userAgent}`,
                     `Command line: ${versionInfo.commandLine}`,

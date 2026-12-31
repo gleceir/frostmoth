@@ -29,6 +29,7 @@ void VersionPage::load_version_info()
     static NeverDestroyed<String> release_stage = String::from_utf8_without_validation({ BROWSER_RELEASE_STAGE, __builtin_strlen(BROWSER_RELEASE_STAGE) });
     static NeverDestroyed<String> product_name = String::from_utf8_without_validation({ BROWSER_PRODUCT_NAME, __builtin_strlen(BROWSER_PRODUCT_NAME) });
     static NeverDestroyed<String> browser_commit = String::from_utf8_without_validation(WebView::LADYBIRD_COMMIT.bytes());
+    static NeverDestroyed<String> ladybird_release = String::from_utf8_without_validation(WebView::LADYBIRD_RELEASE.bytes());
     static NeverDestroyed<String> arch = String::from_utf8_without_validation({ CPU_STRING, __builtin_strlen(CPU_STRING) });
     static NeverDestroyed<String> platform_name = String::from_utf8_without_validation({ OS_STRING, __builtin_strlen(OS_STRING) });
     static NeverDestroyed<String> command_line = Application::the().command_line();
@@ -40,6 +41,8 @@ void VersionPage::load_version_info()
     version_info.set("releaseStage"_string, *release_stage);
     version_info.set("productName"_string, *product_name);
     version_info.set("browserCommit"_string, *browser_commit);
+    // Frostmoth: the Ladybird release that the build is based on.
+    version_info.set("ladybirdRelease"_string, *ladybird_release);
     version_info.set("arch"_string, *arch);
     version_info.set("platformName"_string, *platform_name);
     version_info.set("commandLine"_string, *command_line);
